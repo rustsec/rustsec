@@ -79,9 +79,18 @@ impl Fixer {
 /// We need to pass these to `cargo update` because otherwise
 /// the package specification will be ambiguous, and it will refuse to do anything.
 fn pkgid(pkg: &Package) -> String {
-    match pkg.source.as_ref() {
-        Some(source) => format!("{}#{}@{}", source, pkg.name, pkg.version),
-        None => format!("{}@{}", pkg.name, pkg.version),
+    let Some(source) = &pkg.source else {
+        return format!("{}@{}", pkg.name, pkg.version);
+    };
+    let Some(reference) = source.git_reference() else {
+        return format!("{}#{}@{}", source, pkg.name, pkg.version);
+    };
+
+    // The fragment in a Cargo package ID names the package and version.
+    let url = source.url();
+    match reference.pretty_ref(true) {
+        Some(reference) => format!("git+{url}?{reference}#{}@{}", pkg.name, pkg.version),
+        None => format!("git+{url}#{}@{}", pkg.name, pkg.version),
     }
 }
 
