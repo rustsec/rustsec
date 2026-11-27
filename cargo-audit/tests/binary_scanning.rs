@@ -10,6 +10,8 @@ use std::{
 };
 use tempfile::TempDir;
 
+mod support;
+
 /// Directory containing the advisory database.
 ///
 /// Uses a temporary directory to avoid polluting the default DB.
@@ -34,7 +36,7 @@ fn binaries_dir() -> PathBuf {
 
 /// Get a `Command` which executes `cargo audit bin` with the target binary
 fn cmd_runner() -> Command {
-    let mut runner = Command::new(env!("CARGO_BIN_EXE_cargo-audit"));
+    let mut runner = support::cargo_audit();
     runner
         .arg("audit")
         .arg("--db")
