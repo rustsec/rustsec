@@ -10,7 +10,6 @@ use std::{
 
 use crate::prelude::*;
 use askama::Template;
-use comrak::markdown_to_html;
 use fs_err as fs;
 use instant_feeds::{Entry, Feed, Link, Person, Text};
 use jiff::{Span, Timestamp, ZonedDateTime, civil::Date, tz::TimeZone};
@@ -110,7 +109,7 @@ pub fn render_advisories(output_folder: PathBuf) {
     let contributing_md = fs::read_to_string(contributing_path).unwrap();
     let static_template = StaticTemplate {
         title: "Reporting Vulnerabilities".to_string(),
-        content: markdown_to_html(&contributing_md, &comrak::Options::default()),
+        content: markdown_to_html(&contributing_md),
     };
     let contributing_page = static_template.render().unwrap();
     fs::write(output_folder.join("contributing.html"), contributing_page).unwrap();
@@ -122,9 +121,8 @@ pub fn render_advisories(output_folder: PathBuf) {
     for data in &advisories {
         let output_path = advisories_folder.join(data.id().as_str().to_owned() + ".html");
 
-        let rendered_description =
-            markdown_to_html(data.description(), &comrak::Options::default());
-        let rendered_title = markdown_to_html(data.title(), &comrak::Options::default());
+        let rendered_description = markdown_to_html(data.description());
+        let rendered_title = markdown_to_html(data.title());
 
         let advisory_tmpl = AdvisoryTemplate {
             advisory: data,
@@ -156,7 +154,7 @@ pub fn render_advisories(output_folder: PathBuf) {
 
     let mut advisories_index = vec![];
     for data in &advisories {
-        let rendered_title = markdown_to_html(data.title(), &comrak::Options::default());
+        let rendered_title = markdown_to_html(data.title());
         let advisory_title_type = title_type(data);
         advisories_index.push((data, rendered_title, advisory_title_type));
     }
@@ -177,7 +175,7 @@ pub fn render_advisories(output_folder: PathBuf) {
     let mut advisories_per_package = Vec::<AdvisoriesSubList<'_>>::new();
     let mut packages = Vec::<(String, String, Option<usize>)>::new();
     for data in &advisories {
-        let rendered_title = markdown_to_html(data.title(), &comrak::Options::default());
+        let rendered_title = markdown_to_html(data.title());
         let advisory_title_type = title_type(data);
         let package = data.metadata.package.to_string();
 
@@ -241,7 +239,7 @@ pub fn render_advisories(output_folder: PathBuf) {
     let mut advisories_per_keyword = Vec::<AdvisoriesSubList<'_>>::new();
     let mut keywords = Vec::<(String, String, Option<usize>)>::new();
     for data in &advisories {
-        let rendered_title = markdown_to_html(data.title(), &comrak::Options::default());
+        let rendered_title = markdown_to_html(data.title());
         let advisory_title_type = title_type(data);
 
         // merge keywords with the same slug
@@ -303,7 +301,7 @@ pub fn render_advisories(output_folder: PathBuf) {
     let mut advisories_per_category = Vec::<AdvisoriesSubList<'_>>::new();
     let mut categories = Vec::<(String, String, Option<usize>)>::new();
     for data in &advisories {
-        let rendered_title = markdown_to_html(data.title(), &comrak::Options::default());
+        let rendered_title = markdown_to_html(data.title());
         let advisory_title_type = title_type(data);
 
         for category in data.metadata.categories.as_slice() {
@@ -459,9 +457,8 @@ fn render_feed(output_path: &Path, advisories: &[AdvisoryData]) {
             .with_mime_type("text/html")
             .with_title(title.clone());
 
-        let rendered_description =
-            markdown_to_html(data.description(), &comrak::Options::default());
-        let rendered_title = markdown_to_html(data.title(), &comrak::Options::default());
+        let rendered_description = markdown_to_html(data.description());
+        let rendered_title = markdown_to_html(data.title());
 
         let advisory_tmpl = AdvisoryContentTemplate {
             advisory: data,
@@ -502,6 +499,11 @@ fn render_feed(output_path: &Path, advisories: &[AdvisoryData]) {
     feed.authors.push(Person::new("RustSec"));
 
     fs::write(output_path, feed.to_string()).unwrap();
+}
+
+/// Renders Markdown to HTML
+fn markdown_to_html(text: &str) -> String {
+    comrak::markdown_to_html(text, &comrak::Options::default())
 }
 
 /// Copies all the static assets to the output folder
