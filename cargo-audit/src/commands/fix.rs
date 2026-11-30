@@ -98,14 +98,24 @@ impl FixCommand {
                 // When calling `.status()` the stdout and stderr are inherited from the parent,
                 // so any status or error messages from `cargo update` will automatically be forwarded
                 // to the user of `cargo audit fix`.
-                let status = command.status();
-                if let Err(e) = status {
-                    failed_patches += 1;
-                    status_warn!(
-                        "Failed to run `cargo update` for package {}: {}",
-                        vulnerability.package.name,
-                        e
-                    );
+                match command.status() {
+                    Err(e) => {
+                        failed_patches += 1;
+                        status_warn!(
+                            "Failed to run `cargo update` for package {}: {}",
+                            vulnerability.package.name,
+                            e
+                        );
+                    }
+                    Ok(status) if dry_run && !status.success() => {
+                        failed_patches += 1;
+                        status_warn!(
+                            "Failed to run `cargo update` for package {}: update preview exited with {}",
+                            vulnerability.package.name,
+                            status
+                        );
+                    }
+                    Ok(_) => {}
                 }
             }
         }
