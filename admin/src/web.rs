@@ -501,9 +501,20 @@ fn render_feed(output_path: &Path, advisories: &[AdvisoryData]) {
     fs::write(output_path, feed.to_string()).unwrap();
 }
 
-/// Renders Markdown to HTML
+/// Renders Markdown to HTML, enabling the same extensions as crates.io
 fn markdown_to_html(text: &str) -> String {
-    comrak::markdown_to_html(text, &comrak::Options::default())
+    let mut options = comrak::Options::default();
+    options.extension.alerts = true;
+    options.extension.autolink = true;
+    options.extension.description_lists = true;
+    options.extension.multiline_block_quotes = true;
+    options.extension.strikethrough = true;
+    options.extension.table = true;
+    options.extension.tasklist = true;
+    options.extension.header_id_prefix = Some("user-content-".to_owned());
+    options.extension.header_id_prefix_in_href = true;
+    options.extension.footnotes = true;
+    comrak::markdown_to_html(text, &options)
 }
 
 /// Copies all the static assets to the output folder
