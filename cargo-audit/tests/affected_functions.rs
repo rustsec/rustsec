@@ -1,18 +1,22 @@
-use once_cell::sync::Lazy;
+#![cfg(feature = "binary-scanning")]
+
 use std::{
     collections::{BTreeMap, BTreeSet},
-    path::Path,
-    process::Command,
     str::from_utf8,
 };
-use tempfile::TempDir;
+
+mod support;
 
 #[test]
 fn affected_functions() {
-    let binary_path = Path::new("tests/support/binaries/binary-with-affected-functions");
-
-    // Run `cargo audit bin...` on the binary and read its stdout.
-    let output = runner().arg(binary_path).output().unwrap();
+    let advisory_db = tempfile::tempdir().unwrap();
+    let output = support::cargo_audit()
+        .args(["audit", "--color=never", "--db"])
+        .arg(advisory_db.path())
+        .arg("bin")
+        .arg("tests/support/binaries/binary-with-affected-functions")
+        .output()
+        .unwrap();
     let reports = read_stdout(&output.stdout);
 
     // Ensure `cargo audit bin...` exits with 1.
@@ -91,19 +95,3 @@ const EXPECTED_FUNCTION_PATHS: &[(&str, &[&str])] = &[
     ("RUSTSEC-2025-0140", &["gix_date::parse::TimeBuf::as_str"]),
     ("RUSTSEC-2026-0097", &["rand::rng"]),
 ];
-
-/// Executes `cargo audit bin` via `cargo run`.
-fn runner() -> Command {
-    let mut runner = Command::new("cargo");
-    runner
-        .arg("run")
-        .arg("--")
-        .arg("audit")
-        .arg("--color=never")
-        .arg("--db")
-        .arg(ADVISORY_DB_DIR.path())
-        .arg("bin");
-    runner
-}
-
-static ADVISORY_DB_DIR: Lazy<TempDir> = Lazy::new(|| TempDir::new().unwrap());
