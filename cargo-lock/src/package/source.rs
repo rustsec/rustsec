@@ -7,7 +7,10 @@
 //! Copyright (c) 2014 The Rust Project Developers
 //! Licensed under the same terms as the `cargo-lock` crate: Apache 2.0 + MIT
 
-use crate::error::{Error, Result};
+use crate::{
+    ResolveVersion,
+    error::{Error, Result},
+};
 use serde::{Deserialize, Serialize, de, ser};
 use std::{
     cmp::{Ord, Ordering},
@@ -63,10 +66,10 @@ impl SourceId {
     ///                     656c58fb7c5ef5f12bc747f");
     /// ```
     pub fn from_url(string: &str) -> Result<Self> {
-        Self::from_url_with_encoding(string, true)
+        Self::from_url_with_version(string, ResolveVersion::V4)
     }
 
-    pub(crate) fn from_url_with_encoding(string: &str, url_encoded: bool) -> Result<Self> {
+    pub(crate) fn from_url_with_version(string: &str, version: ResolveVersion) -> Result<Self> {
         let mut parts = string.splitn(2, '+');
         let kind = parts.next().unwrap();
         let url = parts
@@ -88,7 +91,7 @@ impl SourceId {
                         _ => {}
                     }
                 };
-                if url_encoded {
+                if version >= ResolveVersion::V4 {
                     for (k, v) in url.query_pairs() {
                         set_reference(&k, &v);
                     }

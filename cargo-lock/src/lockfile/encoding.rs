@@ -565,6 +565,6 @@ pub(super) struct EncodableSourceId(String);
 
 impl EncodableSourceId {
     fn resolve(&self, version: ResolveVersion) -> Result<SourceId> {
-        SourceId::from_url_with_encoding(&self.0, version >= ResolveVersion::V4)
+        SourceId::from_url_with_version(&self.0, version)
     }
 }
