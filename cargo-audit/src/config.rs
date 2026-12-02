@@ -1,6 +1,10 @@
 //! The configuration file
 
-use std::{fs, path::PathBuf, str::FromStr};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    str::FromStr,
+};
 
 use rustsec::{WarningKind, advisory, report};
 use serde::{Deserialize, Serialize};
@@ -41,37 +45,68 @@ pub struct AuditConfig {
 impl AuditConfig {
     /// Load `audit.toml` (if it exists), overriding it with command-line arguments
     pub fn load(cli: &AuditCommand) -> Result<Self, Error> {
-        // Check if the config file exists, and if it does not, ignore it.
+        // Check if the config files exist, and if one does not, ignore it.
         //
-        // The order of precedence for which config file to use is:
-        // 1. The current project's `.cargo` configuration directory.
-        // 2. The current user's home directory configuration.
+        // The current project's `.cargo` configuration directory takes precedence
+        // over the current user's home directory configuration. When both exist,
+        // every `Option` the project file leaves unset is taken from the home file.
 
-        let mut base = None;
+        let mut home_config = None;
         if let Ok(home) = home::cargo_home() {
-            let home_config = home.join(CONFIG_FILE);
-            if home_config.exists() {
-                base = Some(home.join(CONFIG_FILE));
+            let path = home.join(CONFIG_FILE);
+            if path.exists() {
+                home_config = Some(path);
             }
         };
 
-        let project_config_filename = PathBuf::from("./.cargo").join(CONFIG_FILE);
-        if project_config_filename.exists() {
-            base = Some(project_config_filename);
+        let project_config = PathBuf::from("./.cargo").join(CONFIG_FILE);
+        let project_config = project_config.exists().then_some(project_config);
+
+        let (project, home) = match (project_config, home_config) {
+            (Some(project), Some(home)) => (project, home),
+            (Some(path), None) | (None, Some(path)) => {
+                let mut config = Self::from_file(&path)?;
+                config.apply(cli)?;
+                return Ok(config);
+            }
+            (None, None) => {
+                let mut config = Self::default();
+                config.apply(cli)?;
+                return Ok(config);
+            }
+        };
+
+        let mut config = Self::from_file(&project)?;
+        let home = Self::from_file(&home)?;
+        if config.database.path.is_none() {
+            config.database.path = home.database.path;
         }
-
-        let mut config = match base {
-            Some(path) => {
-                let toml_string = fs::read_to_string(&path).map_err(|e| {
-                    ErrorKind::Config.context(format!("couldn't read {}: {e}", path.display()))
-                })?;
-                toml::from_str(&toml_string).map_err(|e| ErrorKind::Parse.context(e))?
-            }
-            None => Self::default(),
-        };
+        if config.database.url.is_none() {
+            config.database.url = home.database.url;
+        }
+        if config.advisories.informational_warnings.is_none() {
+            config.advisories.informational_warnings = home.advisories.informational_warnings;
+        }
+        if config.advisories.severity_threshold.is_none() {
+            config.advisories.severity_threshold = home.advisories.severity_threshold;
+        }
+        if config.target.arch.is_none() {
+            config.target.arch = home.target.arch;
+        }
+        if config.target.os.is_none() {
+            config.target.os = home.target.os;
+        }
 
         config.apply(cli)?;
         Ok(config)
+    }
+
+    /// Read and parse one `audit.toml` file.
+    fn from_file(path: &Path) -> Result<Self, Error> {
+        let toml_string = fs::read_to_string(path).map_err(|e| {
+            ErrorKind::Config.context(format!("couldn't read {}: {e}", path.display()))
+        })?;
+        toml::from_str(&toml_string).map_err(|e| ErrorKind::Parse.context(e))
     }
 
     /// Apply overrides from CLI options
