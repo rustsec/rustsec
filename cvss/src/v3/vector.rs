@@ -255,6 +255,24 @@ impl Vector {
         .filter_map(|(name, metric)| metric.as_ref().map(|&m| (name, m)))
     }
 
+    fn check_mandatory_metrics(&self) -> Result<(), Error> {
+        for (metric_type, present) in [
+            (MetricType::AV, self.av.is_some()),
+            (MetricType::AC, self.ac.is_some()),
+            (MetricType::PR, self.pr.is_some()),
+            (MetricType::UI, self.ui.is_some()),
+            (MetricType::S, self.s.is_some()),
+            (MetricType::C, self.c.is_some()),
+            (MetricType::I, self.i.is_some()),
+            (MetricType::A, self.a.is_some()),
+        ] {
+            if !present {
+                return Err(Error::MissingMandatoryMetricV3 { metric_type });
+            }
+        }
+        Ok(())
+    }
+
     /// Calculate Base CVSS `Severity` according to the
     /// Qualitative Severity Rating Scale (i.e. Low / Medium / High / Critical)
     ///
@@ -511,6 +529,8 @@ impl FromStr for Vector {
             }
         }
 
+        metrics.check_mandatory_metrics()?;
+
         Ok(metrics)
     }
 }
@@ -555,6 +575,16 @@ mod tests {
 
         let environmental_score = v.environmental_score().value();
         assert_eq!(environmental_score, 3.5);
+    }
+
+    #[test]
+    fn rejects_vectors_without_all_base_metrics() {
+        for vector in [
+            "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H",
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H",
+        ] {
+            assert!(vector.parse::<Vector>().is_err(), "{vector}");
+        }
     }
 
     #[test]
