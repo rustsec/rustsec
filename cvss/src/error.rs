@@ -61,6 +61,13 @@ pub enum Error {
         metric_type: v2::MetricType,
     },
 
+    /// Missing metric for CVSSv3.
+    #[cfg(feature = "v3")]
+    MissingMandatoryMetricV3 {
+        /// Metric which is missing.
+        metric_type: v3::metric::MetricType,
+    },
+
     #[cfg(feature = "v4")]
     /// Invalid metric for CVSSv4.
     InvalidMetricV4 {
@@ -166,6 +173,15 @@ impl fmt::Display for Error {
                 write!(
                     f,
                     "missing mandatory CVSSv2 {} ({}) metric",
+                    metric_type.name(),
+                    metric_type.description(),
+                )
+            }
+            #[cfg(feature = "v3")]
+            Self::MissingMandatoryMetricV3 { metric_type } => {
+                write!(
+                    f,
+                    "missing mandatory CVSSv3 {} ({}) metric",
                     metric_type.name(),
                     metric_type.description(),
                 )
