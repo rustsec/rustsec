@@ -41,7 +41,7 @@ impl Score {
         }
 
         // CVSS v3.1 rounding algorithm (Appendix A)
-        let score_int = (self.0 * 100_000.0) as u64;
+        let score_int = (self.0 * 100_000.0).round() as u64;
         if score_int % 10000 == 0 {
             return Self((score_int as f64) / 100_000.0);
         }
@@ -97,6 +97,12 @@ mod tests {
     #[test]
     fn roundup_rounds_up() {
         assert_eq!(Score::new(4.01).roundup().value(), 4.1);
+    }
+
+    #[test]
+    fn roundup_rounds_to_five_decimals_before_rounding_up() {
+        assert_eq!(Score::new(4.100_004).roundup().value(), 4.1);
+        assert_eq!(Score::new(4.100_006).roundup().value(), 4.2);
     }
 
     #[test]
