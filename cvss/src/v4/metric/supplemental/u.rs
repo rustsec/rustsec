@@ -82,14 +82,34 @@ impl FromStr for ProviderUrgency {
     fn from_str(s: &str) -> Result<Self, Error> {
         match s {
             "X" => Ok(Self::NotDefined),
-            "RED" => Ok(Self::Red),
-            "AMBER" => Ok(Self::Amber),
-            "GREEN" => Ok(Self::Green),
-            "CLEAR" => Ok(Self::Clear),
+            "Red" | "RED" => Ok(Self::Red),
+            "Amber" | "AMBER" => Ok(Self::Amber),
+            "Green" | "GREEN" => Ok(Self::Green),
+            "Clear" | "CLEAR" => Ok(Self::Clear),
             _ => Err(Error::InvalidMetricV4 {
                 metric_type: Self::TYPE,
                 value: s.to_owned(),
             }),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_urgency_round_trip() {
+        for urgency in [
+            ProviderUrgency::NotDefined,
+            ProviderUrgency::Red,
+            ProviderUrgency::Amber,
+            ProviderUrgency::Green,
+            ProviderUrgency::Clear,
+        ] {
+            let value = urgency.as_str();
+            assert_eq!(value.parse(), Ok(urgency));
+            assert_eq!(value.to_ascii_uppercase().parse(), Ok(urgency));
         }
     }
 }
