@@ -31,11 +31,11 @@ use crate::{
         },
     },
 };
-use alloc::{borrow::ToOwned, string::String, vec::Vec};
+use alloc::{borrow::ToOwned, vec::Vec};
 use core::{fmt, str::FromStr};
 #[cfg(feature = "serde")]
 use {
-    alloc::string::ToString,
+    alloc::string::{String, ToString},
     serde::{Deserialize, Serialize, de, ser},
 };
 
@@ -349,14 +349,11 @@ impl FromStr for Vector {
             ..Default::default()
         };
 
-        for &component in components {
-            let id = component.0.to_ascii_uppercase();
-            let value = component.1.to_ascii_uppercase();
-
+        for &(id, value) in components {
             fn get_value<T: FromStr<Err = Error>>(
                 metric_type: MetricType,
                 current_val: Option<T>,
-                new_val: String,
+                new_val: &str,
             ) -> Result<Option<T>, Error> {
                 let parsed: T = new_val.parse()?;
                 if current_val.is_some() {
@@ -429,7 +426,7 @@ impl Serialize for Vector {
 #[cfg(feature = "std")]
 mod tests {
     use super::*;
-    use alloc::{borrow::ToOwned, string::ToString};
+    use alloc::{borrow::ToOwned, format, string::ToString};
 
     #[test]
     fn fails_to_parse_invalid_cvss4() {
@@ -477,5 +474,28 @@ mod tests {
         let vector_s = "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N/E:U/CR:L/IR:X/AR:L/MAV:A/MAC:H/MAT:N/MPR:N/MUI:P/MVC:X/MVI:N/MVA:H/MSC:N/MSI:L/MSA:S/S:N/AU:N/R:I/V:C/RE:H/U:Green";
         let v = Vector::from_str(vector_s).unwrap();
         assert_eq!(vector_s, v.to_string());
+    }
+
+    #[test]
+    fn roundtrip_provider_urgency() {
+        for urgency in ["X", "Red", "Amber", "Green", "Clear"] {
+            let vector_s = format!(
+                "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N/U:{urgency}"
+            );
+            let v = Vector::from_str(&vector_s).unwrap();
+            assert_eq!(vector_s, v.to_string());
+        }
+    }
+
+    #[test]
+    fn reject_non_canonical_case() {
+        for vector_s in [
+            "CVSS:4.0/av:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "CVSS:4.0/AV:n/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N/U:RED",
+            "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N/U:red",
+        ] {
+            assert!(Vector::from_str(vector_s).is_err(), "{vector_s}");
+        }
     }
 }

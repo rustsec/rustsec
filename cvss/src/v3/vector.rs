@@ -476,38 +476,35 @@ impl FromStr for Vector {
             Ok(Some(parsed))
         }
 
-        for &component in components {
-            let id = component.0.to_ascii_uppercase();
-            let value = component.1.to_ascii_uppercase();
-
+        for &(id, value) in components {
             match id.parse::<MetricType>()? {
                 // Base metrics
-                MetricType::AV => metrics.av = get_value(MetricType::AV, metrics.av, &value)?,
-                MetricType::AC => metrics.ac = get_value(MetricType::AC, metrics.ac, &value)?,
-                MetricType::PR => metrics.pr = get_value(MetricType::PR, metrics.pr, &value)?,
-                MetricType::UI => metrics.ui = get_value(MetricType::UI, metrics.ui, &value)?,
-                MetricType::S => metrics.s = get_value(MetricType::S, metrics.s, &value)?,
-                MetricType::C => metrics.c = get_value(MetricType::C, metrics.c, &value)?,
-                MetricType::I => metrics.i = get_value(MetricType::I, metrics.i, &value)?,
-                MetricType::A => metrics.a = get_value(MetricType::A, metrics.a, &value)?,
+                MetricType::AV => metrics.av = get_value(MetricType::AV, metrics.av, value)?,
+                MetricType::AC => metrics.ac = get_value(MetricType::AC, metrics.ac, value)?,
+                MetricType::PR => metrics.pr = get_value(MetricType::PR, metrics.pr, value)?,
+                MetricType::UI => metrics.ui = get_value(MetricType::UI, metrics.ui, value)?,
+                MetricType::S => metrics.s = get_value(MetricType::S, metrics.s, value)?,
+                MetricType::C => metrics.c = get_value(MetricType::C, metrics.c, value)?,
+                MetricType::I => metrics.i = get_value(MetricType::I, metrics.i, value)?,
+                MetricType::A => metrics.a = get_value(MetricType::A, metrics.a, value)?,
 
                 // Temporal metrics
-                MetricType::E => metrics.e = get_value(MetricType::E, metrics.e, &value)?,
-                MetricType::RL => metrics.rl = get_value(MetricType::RL, metrics.rl, &value)?,
-                MetricType::RC => metrics.rc = get_value(MetricType::RC, metrics.rc, &value)?,
+                MetricType::E => metrics.e = get_value(MetricType::E, metrics.e, value)?,
+                MetricType::RL => metrics.rl = get_value(MetricType::RL, metrics.rl, value)?,
+                MetricType::RC => metrics.rc = get_value(MetricType::RC, metrics.rc, value)?,
 
                 // Environmental metrics (use constructors that accept the base metric)
-                MetricType::MAV => metrics.mav = get_value(MetricType::MAV, metrics.mav, &value)?,
-                MetricType::MAC => metrics.mac = get_value(MetricType::MAC, metrics.mac, &value)?,
-                MetricType::MPR => metrics.mpr = get_value(MetricType::MPR, metrics.mpr, &value)?,
-                MetricType::MUI => metrics.mui = get_value(MetricType::MUI, metrics.mui, &value)?,
-                MetricType::MS => metrics.ms = get_value(MetricType::MS, metrics.ms, &value)?,
-                MetricType::MC => metrics.mc = get_value(MetricType::MC, metrics.mc, &value)?,
-                MetricType::MI => metrics.mi = get_value(MetricType::MI, metrics.mi, &value)?,
-                MetricType::MA => metrics.ma = get_value(MetricType::MA, metrics.ma, &value)?,
-                MetricType::CR => metrics.cr = get_value(MetricType::CR, metrics.cr, &value)?,
-                MetricType::IR => metrics.ir = get_value(MetricType::IR, metrics.ir, &value)?,
-                MetricType::AR => metrics.ar = get_value(MetricType::AR, metrics.ar, &value)?,
+                MetricType::MAV => metrics.mav = get_value(MetricType::MAV, metrics.mav, value)?,
+                MetricType::MAC => metrics.mac = get_value(MetricType::MAC, metrics.mac, value)?,
+                MetricType::MPR => metrics.mpr = get_value(MetricType::MPR, metrics.mpr, value)?,
+                MetricType::MUI => metrics.mui = get_value(MetricType::MUI, metrics.mui, value)?,
+                MetricType::MS => metrics.ms = get_value(MetricType::MS, metrics.ms, value)?,
+                MetricType::MC => metrics.mc = get_value(MetricType::MC, metrics.mc, value)?,
+                MetricType::MI => metrics.mi = get_value(MetricType::MI, metrics.mi, value)?,
+                MetricType::MA => metrics.ma = get_value(MetricType::MA, metrics.ma, value)?,
+                MetricType::CR => metrics.cr = get_value(MetricType::CR, metrics.cr, value)?,
+                MetricType::IR => metrics.ir = get_value(MetricType::IR, metrics.ir, value)?,
+                MetricType::AR => metrics.ar = get_value(MetricType::AR, metrics.ar, value)?,
             }
         }
 
@@ -584,5 +581,15 @@ mod tests {
         assert_ne!(environmental_score_30, environmental_score_31);
         assert_eq!(environmental_score_30, 9.6);
         assert_eq!(environmental_score_31, 9.7);
+    }
+
+    #[test]
+    fn reject_non_canonical_case() {
+        for vector_s in [
+            "CVSS:3.1/av:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+            "CVSS:3.1/AV:n/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H",
+        ] {
+            assert!(Vector::from_str(vector_s).is_err(), "{vector_s}");
+        }
     }
 }

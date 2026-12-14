@@ -123,10 +123,7 @@ impl ScoringVector {
         let mut metrics = Self {
             ..Default::default()
         };
-        for component in components {
-            let id = component.0.to_ascii_uppercase();
-            let value = component.1.to_ascii_uppercase();
-
+        for (id, value) in components {
             match id.parse::<MetricType>().unwrap() {
                 MetricType::AV => metrics.av = value.parse().unwrap(),
                 MetricType::AC => metrics.ac = value.parse().unwrap(),
