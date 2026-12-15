@@ -124,3 +124,12 @@ fn parse_patched_version_reqs() {
     assert!(req.matches(&"1.2.3".parse().unwrap()));
     assert!(req.matches(&"1.2.4".parse().unwrap()));
 }
+
+/// Malformed advisories must be rejected with an error
+#[test]
+fn reject_non_ascii_advisory_without_front_matter() {
+    let err = "abcdefghijklmnopqrs\u{e9} and more"
+        .parse::<rustsec::Advisory>()
+        .unwrap_err();
+    assert!(err.to_string().contains("unexpected start of advisory"));
+}
