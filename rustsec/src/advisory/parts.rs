@@ -23,11 +23,7 @@ impl<'a> Parts<'a> {
     /// Parse a Markdown advisory into its component parts
     pub fn parse(advisory_data: &'a str) -> Result<Self, Error> {
         if !advisory_data.starts_with("```toml") {
-            let context = if advisory_data.len() > 20 {
-                &advisory_data[..20]
-            } else {
-                advisory_data
-            };
+            let context = advisory_data.chars().take(20).collect::<String>();
 
             fail!(
                 ErrorKind::Parse,
