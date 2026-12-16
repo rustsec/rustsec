@@ -65,7 +65,9 @@ impl FromStr for Date {
 
     /// Create a `Date` from the given RFC 3339 date string
     fn from_str(rfc3339_date: &str) -> Result<Self, Error> {
-        let date = CivilDate::from_str(rfc3339_date)
+        // Explicit format, so only plain dates parse (no compact dates
+        // or timestamps, which would break `month()`/`day()` later).
+        let date = CivilDate::strptime("%Y-%m-%d", rfc3339_date)
             .map_err(|_| Error::new(ErrorKind::Parse, format!("invalid date: {rfc3339_date}")))?;
 
         if !(YEAR_MIN..=YEAR_MAX).contains(&(date.year() as u32)) {
@@ -103,6 +105,12 @@ mod tests {
         assert!(Date::from_str("2017-01-01").is_ok());
         assert!(Date::from_str("2099-12-31").is_ok());
 
+        // Unpadded month/day values are fine: they still split cleanly
+        // on `-`, so `month()`/`day()` parse them without panicking.
+        assert!(Date::from_str("2024-1-02").is_ok());
+        assert!(Date::from_str("2024-01-2").is_ok());
+        assert!(Date::from_str("2024-1-2").is_ok());
+
         // Invalid dates
         assert!(Date::from_str("derp").is_err());
         assert!(Date::from_str("1999-12-31").is_err());
@@ -117,6 +125,13 @@ mod tests {
         assert!(Date::from_str("2017-04-31").is_err());
         assert!(Date::from_str("2017-02-30").is_err());
 
+        // Not plain `YYYY-MM-DD` dates: jiff accepts these, but `Date`
+        // stores the raw string and `month()`/`day()` split it on `-`,
+        // so accepting them would panic later (see #1778).
+        assert!(Date::from_str("20240102").is_err());
+        assert!(Date::from_str("2024-01-02T00:00:00").is_err());
+        assert!(Date::from_str("2024-01-02T00:00:00Z").is_err());
+
         // Leap year February 29th
         assert!(Date::from_str("2000-02-29").is_ok());
         assert!(Date::from_str("2004-02-29").is_ok());
@@ -127,6 +142,12 @@ mod tests {
     fn date_components_test() {
         let date = Date::from_str("2000-01-02").unwrap();
         assert_eq!(date.year(), 2000);
+        assert_eq!(date.month(), 1);
+        assert_eq!(date.day(), 2);
+
+        // Unpadded month/day values still split and parse cleanly.
+        let date = Date::from_str("2024-1-2").unwrap();
+        assert_eq!(date.year(), 2024);
         assert_eq!(date.month(), 1);
         assert_eq!(date.day(), 2);
     }
