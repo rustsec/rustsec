@@ -82,10 +82,10 @@ impl FromStr for ProviderUrgency {
     fn from_str(s: &str) -> Result<Self, Error> {
         match s {
             "X" => Ok(Self::NotDefined),
-            "RED" => Ok(Self::Red),
-            "AMBER" => Ok(Self::Amber),
-            "GREEN" => Ok(Self::Green),
-            "CLEAR" => Ok(Self::Clear),
+            "Red" => Ok(Self::Red),
+            "Amber" => Ok(Self::Amber),
+            "Green" => Ok(Self::Green),
+            "Clear" => Ok(Self::Clear),
             _ => Err(Error::InvalidMetricV4 {
                 metric_type: Self::TYPE,
                 value: s.to_owned(),
