@@ -220,7 +220,7 @@ fn parse_year(advisory_id: &str) -> Result<u32, Error> {
         );
     }
 
-    let year = year_str.parse::<u32>().unwrap();
+    let year = u32::from_str(year_str).unwrap();
     if !(YEAR_MIN..=YEAR_MAX).contains(&year) {
         fail!(
             ErrorKind::Parse,
@@ -230,7 +230,7 @@ fn parse_year(advisory_id: &str) -> Result<u32, Error> {
     }
 
     if let Some(num) = parts.next() {
-        if !num.bytes().all(|b| b.is_ascii_digit()) || num.parse::<u32>().is_err() {
+        if !num.bytes().all(|b| b.is_ascii_digit()) || u32::from_str(num).is_err() {
             fail!(ErrorKind::Parse, "malformed advisory ID: {}", advisory_id);
         }
     } else {
