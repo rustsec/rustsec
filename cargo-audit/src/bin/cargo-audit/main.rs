@@ -83,7 +83,7 @@ pub struct CargoAuditCommand {
     pub cmd: CargoAuditSubCommand,
 
     /// Increase verbosity setting
-    #[arg(short = 'v', long, help = "Increase verbosity")]
+    #[arg(short = 'v', long, global = true, help = "Increase verbosity")]
     pub verbose: bool,
 }
 
@@ -93,6 +93,24 @@ impl Deref for CargoAuditCommand {
     fn deref(&self) -> &AuditCommand {
         match &self.cmd {
             CargoAuditSubCommand::Audit(cmd) => cmd,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verbose_flag_accepted_before_and_after_subcommand() {
+        for args in [
+            ["cargo", "audit", "-v"],
+            ["cargo", "audit", "--verbose"],
+            ["cargo", "-v", "audit"],
+        ] {
+            let command = CargoAuditCommand::try_parse_from(args)
+                .unwrap_or_else(|e| panic!("failed to parse {args:?}: {e}"));
+            assert!(command.verbose, "verbose not set for {args:?}");
         }
     }
 }
