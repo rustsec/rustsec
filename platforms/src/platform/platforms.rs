@@ -300,6 +300,7 @@ pub(crate) const ALL: &[Platform] = &[
     WASM32_WASIP1_THREADS,
     WASM32_WASIP2,
     WASM32_WASIP3,
+    WASM32_WEBP2,
     WASM32V1_NONE,
     WASM64_UNKNOWN_EMSCRIPTEN,
     WASM64_UNKNOWN_UNKNOWN,
@@ -3481,6 +3482,17 @@ pub(crate) const WASM32_WASIP3: Platform = Platform {
     target_endian: Endian::Little,
     target_pointer_width: PointerWidth::U32,
     tier: Tier::Two,
+};
+
+/// WebAssembly on the Web
+pub(crate) const WASM32_WEBP2: Platform = Platform {
+    target_triple: "wasm32-webp2",
+    target_arch: Arch::Wasm32,
+    target_os: Os::Web,
+    target_env: Env::P2,
+    target_endian: Endian::Little,
+    target_pointer_width: PointerWidth::U32,
+    tier: Tier::Three,
 };
 
 /// WebAssembly limited to 1.0 features and no imports
