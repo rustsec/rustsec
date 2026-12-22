@@ -69,7 +69,7 @@ impl Run {
                 let rule_id = if let Some(advisory) = &warning.advisory {
                     advisory.id.to_string()
                 } else {
-                    format!("{warning_kind:?}").to_lowercase()
+                    warning_kind.as_str().to_string()
                 };
 
                 if seen_rules.insert(rule_id) {
@@ -198,6 +198,7 @@ impl ReportingDescriptor {
     /// Create a ReportingDescriptor from a warning kind
     fn from_warning_kind(kind: WarningKind) -> Self {
         let (name, description) = match kind {
+            WarningKind::Notice => ("notice", "Package has an informational notice"),
             WarningKind::Unmaintained => (
                 "unmaintained",
                 "Package is unmaintained and may have unaddressed security vulnerabilities",
@@ -210,7 +211,7 @@ impl ReportingDescriptor {
                 "yanked",
                 "Package version has been yanked from the registry",
             ),
-            _ => ("unknown", "Unknown warning type"),
+            _ => (kind.as_str(), "Unknown warning type"),
         };
 
         Self {
@@ -335,7 +336,7 @@ impl SarifResult {
         let rule_id = if let Some(advisory) = &warning.advisory {
             advisory.id.to_string()
         } else {
-            format!("{:?}", warning.kind).to_lowercase()
+            warning.kind.as_str().to_string()
         };
 
         let message_text = if let Some(advisory) = &warning.advisory {
@@ -451,4 +452,58 @@ enum Tag {
 enum Precision {
     High,
     VeryHigh,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cargo_lock::package::{Name, Package, Version};
+    use rustsec::{Report, Warning, WarningKind, report};
+    use std::str::FromStr;
+
+    #[test]
+    fn notice_warning_without_advisory_has_matching_rule_id() {
+        let package = Package {
+            name: Name::from_str("example").unwrap(),
+            version: Version::from_str("1.0.0").unwrap(),
+            source: None,
+            checksum: None,
+            dependencies: Vec::new(),
+            replace: None,
+        };
+        let mut warnings = report::WarningInfo::new();
+        warnings.insert(
+            WarningKind::Notice,
+            vec![Warning::new(WarningKind::Notice, &package, None, None, None)],
+        );
+        let report: Report = serde_json::from_value(serde_json::json!({
+            "database": {
+                "advisory-count": 0,
+                "last-commit": "0000000000000000000000000000000000000000",
+                "last-updated": "2026-01-01T00:00:00Z"
+            },
+            "lockfile": {
+                "dependency-count": 1
+            },
+            "settings": report::Settings::default(),
+            "vulnerabilities": {
+                "found": false,
+                "count": 0,
+                "list": []
+            },
+            "warnings": warnings
+        }))
+        .unwrap();
+
+        let log = SarifLog::from_report(&report, "Cargo.lock");
+        let value = serde_json::to_value(&log).unwrap();
+        let run = &value["runs"][0];
+        let rule_id = run["results"][0]["ruleId"].as_str().unwrap();
+        let rules = run["tool"]["driver"]["rules"].as_array().unwrap();
+        assert_eq!(rule_id, "notice");
+        assert!(
+            rules.iter().any(|r| r["id"].as_str() == Some(rule_id)),
+            "expected rule with id {rule_id:?}, got rules: {rules:?}"
+        );
+    }
 }
