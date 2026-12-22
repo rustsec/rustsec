@@ -374,6 +374,7 @@ If we remove platforms, we will bump the minor version of this crate.
 | [thumbv8m.main-nuttx-eabihf]           | arm         | nuttx      |            |
 | [wasm32-none-component]                | wasm32      | none       |            |
 | [wasm32-wali-linux-musl]               | wasm32      | linux      | musl       |
+| [wasm32-webp2]                         | wasm32      | web        | p2         |
 | [wasm64-unknown-emscripten]            | wasm64      | emscripten |            |
 | [wasm64-unknown-unknown]               | wasm64      | unknown    |            |
 | [x86_64-apple-tvos]                    | x86_64      | tvos       | sim        |
@@ -697,6 +698,7 @@ If we remove platforms, we will bump the minor version of this crate.
 [wasm32-wasip1-threads]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM32_WASIP1_THREADS.html
 [wasm32-wasip2]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM32_WASIP2.html
 [wasm32-wasip3]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM32_WASIP3.html
+[wasm32-webp2]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM32_WEBP2.html
 [wasm32v1-none]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM32V1_NONE.html
 [wasm64-unknown-emscripten]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM64_UNKNOWN_EMSCRIPTEN.html
 [wasm64-unknown-unknown]: https://docs.rs/platforms/latest/platforms/platform/constant.WASM64_UNKNOWN_UNKNOWN.html

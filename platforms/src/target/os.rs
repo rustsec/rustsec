@@ -168,6 +168,9 @@ pub enum Os {
     /// `watchos`
     WatchOS,
 
+    /// `web`
+    Web,
+
     /// `windows`: Microsoft's Windows operating system
     Windows,
 
@@ -233,6 +236,7 @@ impl Os {
             Self::VxWorks => "vxworks",
             Self::Wasi => "wasi",
             Self::WatchOS => "watchos",
+            Self::Web => "web",
             Self::Windows => "windows",
             Self::Xous => "xous",
             Self::Zkvm => "zkvm",
@@ -297,6 +301,7 @@ impl FromStr for Os {
             "vxworks" => Self::VxWorks,
             "wasi" => Self::Wasi,
             "watchos" => Self::WatchOS,
+            "web" => Self::Web,
             "windows" => Self::Windows,
             "xous" => Self::Xous,
             "zkvm" => Self::Zkvm,
