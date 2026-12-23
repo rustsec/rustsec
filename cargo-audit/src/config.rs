@@ -47,9 +47,12 @@ impl AuditConfig {
     pub fn load(cli: &AuditCommand) -> Result<Self, Error> {
         // Check if the config files exist, and if one does not, ignore it.
         //
-        // The current project's `.cargo` configuration directory takes precedence
-        // over the current user's home directory configuration. When both exist,
-        // every `Option` the project file leaves unset is taken from the home file.
+        // The project's `.cargo` configuration directory takes precedence over the
+        // current user's home directory configuration. The project is the directory
+        // of the lockfile given with `-f`, falling back to the current directory
+        // when that directory has no `.cargo/audit.toml`. When both a project and a
+        // home file exist, every `Option` the project file leaves unset is taken
+        // from the home file.
 
         let mut home_config = None;
         if let Ok(home) = home::cargo_home() {
@@ -59,8 +62,12 @@ impl AuditConfig {
             }
         };
 
-        let project_config = PathBuf::from("./.cargo").join(CONFIG_FILE);
-        let project_config = project_config.exists().then_some(project_config);
+        let project_config = cli
+            .lockfile_dir()
+            .map(|dir| dir.join(".cargo").join(CONFIG_FILE))
+            .into_iter()
+            .chain([PathBuf::from("./.cargo").join(CONFIG_FILE)])
+            .find(|path| path.exists());
 
         let (project, home) = match (project_config, home_config) {
             (Some(project), Some(home)) => (project, home),

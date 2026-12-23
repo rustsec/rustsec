@@ -181,6 +181,94 @@ fn home_parse_error_is_reported_when_project_file_exists() {
     assert!(!text(&output).contains(ID), "{}", text(&output));
 }
 
+/// With `-f`, `.cargo/audit.toml` next to the lockfile applies even when the
+/// command runs from another directory.
+#[test]
+fn project_config_is_read_from_the_lockfile_directory() {
+    let home = TempDir::new().unwrap();
+    let project = TempDir::new().unwrap();
+    let elsewhere = TempDir::new().unwrap();
+    let db = project.path().join("db-project");
+    write_advisory_db(&db);
+    write_lockfile(project.path());
+    write_project_config(
+        project.path(),
+        &format!("[database]\npath = {}\n", toml_path(&db)),
+    );
+
+    let lockfile = project.path().join("Cargo.lock");
+    let output = run_audit_file(home.path(), elsewhere.path(), &lockfile);
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(text(&output).contains(ID), "{}", text(&output));
+}
+
+/// The lockfile directory's config wins over one in the current directory.
+#[test]
+fn lockfile_directory_config_wins_over_current_directory() {
+    let home = TempDir::new().unwrap();
+    let project = TempDir::new().unwrap();
+    let cwd = TempDir::new().unwrap();
+    let db = project.path().join("db-project");
+    write_advisory_db(&db);
+    write_lockfile(project.path());
+    write_project_config(
+        project.path(),
+        &format!("[database]\npath = {}\n", toml_path(&db)),
+    );
+    write_project_config(
+        cwd.path(),
+        &format!(
+            "[database]\npath = {}\n",
+            toml_path(&cwd.path().join("db-missing"))
+        ),
+    );
+
+    let lockfile = project.path().join("Cargo.lock");
+    let output = run_audit_file(home.path(), cwd.path(), &lockfile);
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(text(&output).contains(ID), "{}", text(&output));
+}
+
+/// When the lockfile's directory has no `.cargo/audit.toml`, the one in the
+/// current directory is still used, as before.
+#[test]
+fn current_directory_config_is_the_fallback_for_a_lockfile_elsewhere() {
+    let home = TempDir::new().unwrap();
+    let project = TempDir::new().unwrap();
+    let cwd = TempDir::new().unwrap();
+    let db = cwd.path().join("db-cwd");
+    write_advisory_db(&db);
+    write_lockfile(project.path());
+    write_project_config(
+        cwd.path(),
+        &format!("[database]\npath = {}\n", toml_path(&db)),
+    );
+
+    let lockfile = project.path().join("Cargo.lock");
+    let output = run_audit_file(home.path(), cwd.path(), &lockfile);
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(text(&output).contains(ID), "{}", text(&output));
+}
+
+/// A lockfile given as a bare file name has the current directory as its
+/// directory, so the config there applies.
+#[test]
+fn bare_lockfile_name_uses_the_current_directory() {
+    let home = TempDir::new().unwrap();
+    let project = TempDir::new().unwrap();
+    let db = project.path().join("db-project");
+    write_advisory_db(&db);
+    write_lockfile(project.path());
+    write_project_config(
+        project.path(),
+        &format!("[database]\npath = {}\n", toml_path(&db)),
+    );
+
+    let output = run_audit_file(home.path(), project.path(), Path::new("Cargo.lock"));
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(text(&output).contains(ID), "{}", text(&output));
+}
+
 /// Writes an advisory database in which `example` below 0.2.0 is affected by `ID`.
 fn write_advisory_db(dir: &Path) {
     let crate_dir = dir.join("crates/example");
@@ -214,6 +302,24 @@ fn run_audit(home: &Path, project: &Path) -> Output {
         .current_dir(project)
         .env("CARGO_HOME", home)
         .args(["audit", "--no-fetch", "--no-yanked", "--color", "never"])
+        .output()
+        .unwrap()
+}
+
+/// Runs `cargo audit -f lockfile` in `cwd` with `home` as `CARGO_HOME`.
+fn run_audit_file(home: &Path, cwd: &Path, lockfile: &Path) -> Output {
+    support::cargo_audit()
+        .current_dir(cwd)
+        .env("CARGO_HOME", home)
+        .args([
+            "audit",
+            "--no-fetch",
+            "--no-yanked",
+            "--color",
+            "never",
+            "-f",
+        ])
+        .arg(lockfile)
         .output()
         .unwrap()
 }
