@@ -1,6 +1,10 @@
 //! `cargo audit` subcommands
 
-use std::{fmt, path::PathBuf, process::ExitCode};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use clap::{Parser, Subcommand, ValueEnum};
 
@@ -140,6 +144,17 @@ pub struct AuditCommand {
 }
 
 impl AuditCommand {
+    /// Directory containing the lockfile given with `-f`/`--file`, if any
+    ///
+    /// `None` when no file was given or the lockfile is read from STDIN (`-`).
+    pub(crate) fn lockfile_dir(&self) -> Option<&Path> {
+        let file = self.file.as_deref()?;
+        if file == Path::new("-") {
+            return None;
+        }
+        file.parent()
+    }
+
     /// Run the `cargo audit` subcommand with the given configuration
     pub fn run(self, config: AuditConfig) -> Result<ExitCode, Error> {
         let maybe_path = self.file.as_deref();

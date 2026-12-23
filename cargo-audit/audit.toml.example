@@ -1,7 +1,8 @@
 # Example audit config file
 #
 # It may be located in the user home (`~/.cargo/audit.toml`) or in the project
-# root (`.cargo/audit.toml`).
+# root (`.cargo/audit.toml`). With `-f`/`--file`, the project root is the
+# directory of that lockfile, falling back to the current directory.
 #
 # All of the options which can be passed via CLI arguments can also be
 # permanently specified in this file.
