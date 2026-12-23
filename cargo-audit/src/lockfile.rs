@@ -24,7 +24,7 @@ pub fn locate_or_generate(maybe_lockfile_path: Option<&Path>) -> rustsec::Result
     }
 }
 
-/// Run `cargo generate-lockfile`
+/// Run `cargo update --workspace` to generate a lockfile
 pub fn generate() -> rustsec::Result<()> {
     let status = Command::new("cargo")
         .arg("update")
