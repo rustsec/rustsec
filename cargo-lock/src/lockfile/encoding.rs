@@ -59,7 +59,7 @@ impl EncodableLockfile {
     fn find_checksum(&self, package: &Package) -> Option<Checksum> {
         for (key, value) in &self.metadata {
             if let Ok(dep) = key.checksum_dependency() {
-                if dep.name == package.name && dep.version == package.version {
+                if dep.matches(package) {
                     return value.checksum().ok();
                 }
             }
