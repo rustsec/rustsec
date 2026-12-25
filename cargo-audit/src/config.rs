@@ -384,6 +384,7 @@ impl DenyOption {
     pub fn get_warning_kind(self) -> &'static [WarningKind] {
         match self {
             Self::Warnings => &[
+                WarningKind::Notice,
                 WarningKind::Unmaintained,
                 WarningKind::Unsound,
                 WarningKind::Yanked,
