@@ -181,6 +181,68 @@ fn home_parse_error_is_reported_when_project_file_exists() {
     assert!(!text(&output).contains(ID), "{}", text(&output));
 }
 
+/// #585: a leading `~` in `database.path` (as in `audit.toml.example`) must
+/// expand to the user's home directory rather than a literal `./~` directory.
+#[test]
+fn tilde_database_path_expands_to_home_dir() {
+    let user_home = TempDir::new().unwrap();
+    let cargo_home = TempDir::new().unwrap();
+    let project = TempDir::new().unwrap();
+    let db = user_home.path().join(".cargo/advisory-db");
+    write_advisory_db(&db);
+    write_lockfile(project.path());
+    write_project_config(
+        project.path(),
+        "[database]\npath = \"~/.cargo/advisory-db\"\n",
+    );
+
+    let output = support::cargo_audit()
+        .current_dir(project.path())
+        .env("CARGO_HOME", cargo_home.path())
+        .env("HOME", user_home.path())
+        .env("USERPROFILE", user_home.path())
+        .args(["audit", "--no-fetch", "--no-yanked", "--color", "never"])
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(text(&output).contains(ID), "{}", text(&output));
+    assert!(!project.path().join("~").exists());
+}
+
+/// #585: a literal leading `~` passed via `--db` (for example when quoted)
+/// must also expand to the user's home directory.
+#[test]
+fn tilde_cli_db_path_expands_to_home_dir() {
+    let user_home = TempDir::new().unwrap();
+    let cargo_home = TempDir::new().unwrap();
+    let project = TempDir::new().unwrap();
+    let db = user_home.path().join("custom-advisory-db");
+    write_advisory_db(&db);
+    write_lockfile(project.path());
+
+    let output = support::cargo_audit()
+        .current_dir(project.path())
+        .env("CARGO_HOME", cargo_home.path())
+        .env("HOME", user_home.path())
+        .env("USERPROFILE", user_home.path())
+        .args([
+            "audit",
+            "--db",
+            "~/custom-advisory-db",
+            "--no-fetch",
+            "--no-yanked",
+            "--color",
+            "never",
+        ])
+        .output()
+        .unwrap();
+
+    assert_eq!(output.status.code(), Some(1), "{}", text(&output));
+    assert!(text(&output).contains(ID), "{}", text(&output));
+    assert!(!project.path().join("~").exists());
+}
+
 /// Writes an advisory database in which `example` below 0.2.0 is affected by `ID`.
 fn write_advisory_db(dir: &Path) {
     let crate_dir = dir.join("crates/example");
