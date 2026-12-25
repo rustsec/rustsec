@@ -27,7 +27,7 @@ pub use update_db::UpdateDbCommand;
 
 /// The `cargo audit` subcommand
 #[derive(Clone, Default, Debug, Parser)]
-#[command(version)]
+#[command(version, display_name = "cargo audit")]
 pub struct AuditCommand {
     /// Optional subcommand (used for `cargo audit fix` and `cargo audit bin`)
     #[command(subcommand)]

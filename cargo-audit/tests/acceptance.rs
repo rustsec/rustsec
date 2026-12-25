@@ -212,7 +212,7 @@ fn version() {
     let output = run(&mut runner);
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        format!("cargo-audit-audit {}\n", env!("CARGO_PKG_VERSION"))
+        format!("cargo audit {}\n", env!("CARGO_PKG_VERSION"))
     );
     assert_eq!(output.status.code(), Some(0));
 }
