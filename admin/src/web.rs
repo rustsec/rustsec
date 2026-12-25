@@ -246,7 +246,6 @@ pub fn render_advisories(output_folder: PathBuf) {
         let mut slug_keywords = data
             .metadata
             .keywords
-            .as_slice()
             .iter()
             .map(|k| {
                 filters::safe_keyword::default()
