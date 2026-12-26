@@ -98,6 +98,9 @@ impl SourceId {
                     .with_precise(Some("locked".to_string())))
             }
             "path" => Self::new(SourceKind::Path, url.into_url()?),
+            "local-registry" => Self::new(SourceKind::LocalRegistry, url.into_url()?),
+            #[cfg(any(unix, windows))]
+            "directory" => Self::new(SourceKind::Directory, url.into_url()?),
             kind => Err(Error::Parse(format!(
                 "unsupported source protocol: `{kind}` from `{string}`"
             ))),
@@ -501,7 +504,7 @@ impl IntoUrl for &Path {
 
 #[cfg(test)]
 mod tests {
-    use super::SourceId;
+    use super::{SourceId, SourceKind};
     use std::hash::{DefaultHasher, Hash, Hasher};
 
     #[test]
@@ -546,5 +549,21 @@ mod tests {
 
         let dependency = SourceId::from_url(&format!("{url}?rev=c460e54")).unwrap();
         assert!(!dependency.matches(&package));
+    }
+
+    #[test]
+    fn roundtrips_local_registry_and_directory_urls() {
+        let local = SourceId::from_url("local-registry+file:///tmp/registry").unwrap();
+        assert_eq!(local.kind(), &SourceKind::LocalRegistry);
+        assert!(local.is_registry());
+        assert!(!local.is_remote_registry());
+        assert_eq!(local.to_string(), "local-registry+file:///tmp/registry");
+
+        #[cfg(any(unix, windows))]
+        {
+            let dir = SourceId::from_url("directory+file:///tmp/vendor").unwrap();
+            assert_eq!(dir.kind(), &SourceKind::Directory);
+            assert_eq!(dir.to_string(), "directory+file:///tmp/vendor");
+        }
     }
 }
