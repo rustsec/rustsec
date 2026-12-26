@@ -336,3 +336,33 @@ source = "git+https://github.com/nope/child?rev=bbbb#bbbbbbbbbbbbbbbbbbbbbbbbbbb
     // dependencies from packges.
     let _tree = cargo_lock::dependency::tree::Tree::new(&lockfile).unwrap();
 }
+
+/// V1 checksums are keyed by the full package ID, including the source
+#[test]
+fn v1_checksums_respect_package_source() {
+    let checksum = "0000000000000000000000000000000000000000000000000000000000000001";
+    let lockfile = Lockfile::from_str(&format!(
+        r#"
+[[package]]
+name = "a"
+version = "0.1.0"
+source = "git+https://github.com/example/a#0123456789012345678901234567890123456789"
+
+[[package]]
+name = "a"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[metadata]
+"checksum a 0.1.0 (git+https://github.com/example/a)" = "<none>"
+"checksum a 0.1.0 (registry+https://github.com/rust-lang/crates.io-index)" = "{checksum}"
+"#
+    ))
+    .unwrap();
+
+    assert_eq!(lockfile.packages[0].checksum, None);
+    assert_eq!(
+        lockfile.packages[1].checksum,
+        Some(checksum.parse().unwrap())
+    );
+}
