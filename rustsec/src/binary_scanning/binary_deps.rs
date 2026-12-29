@@ -181,3 +181,40 @@ fn source_from_json(source: &auditable_serde::Source) -> Option<cargo_lock::Sour
         _ => None, // we don't store enough info about other sources to reconstruct the URL
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deps_from_trimmed_panic_messages() {
+        let data = concat!(
+            "/cargo/registry/25cdd57fae9f0462/chrono-0.4.19/src/naive/datetime.rs\0",
+            r"/cargo/registry/25cdd57fae9f0462\base64-0.13.0\src\lib.rs",
+            "\0",
+            r"C:\Users\runner\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\regex-1.5.4\src\lib.rs",
+        );
+
+        let lockfile = deps_from_panic_messages(data.as_bytes())
+            .expect("should recover dependencies from trimmed and untrimmed panic paths");
+        let pkgs: Vec<(&str, String)> = lockfile
+            .packages
+            .iter()
+            .map(|p| (p.name.as_str(), p.version.to_string()))
+            .collect();
+
+        assert_eq!(
+            pkgs,
+            vec![
+                ("base64", "0.13.0".to_string()),
+                ("chrono", "0.4.19".to_string()),
+                ("regex", "1.5.4".to_string()),
+            ]
+        );
+        assert!(lockfile.packages.iter().all(|p| {
+            p.source
+                .as_ref()
+                .is_some_and(cargo_lock::SourceId::is_default_registry)
+        }));
+    }
+}
