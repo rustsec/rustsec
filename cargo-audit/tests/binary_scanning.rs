@@ -92,3 +92,49 @@ fn auditable_binary_with_vulnerabilities_fails() {
     binary_path.push("binary-with-vuln");
     assert_eq!(run(cmd_runner().arg(binary_path)).status.code(), Some(1));
 }
+
+#[test]
+fn panicking_trimmed_binary_with_vulnerabilities_fails() {
+    let mut src_path = binaries_dir();
+    src_path.push("binary-with-vuln-panic");
+    let mut bytes = fs::read(src_path).unwrap();
+
+    // Rewrite every untrimmed registry/src prefix in-place (preserving ELF layout/offsets)
+    // to a Rust 1.101+ `trim-paths` `/cargo/registry/<hash>/` prefix.
+    const OLD_PREFIX: &[u8] = b"cargo/registry/src/github.com-1ecc6299db9ec823/";
+    const NEW_PREFIX: &[u8] = b"\0\0\0\0\0\0\0\0\0\0\0\0\0\0/cargo/registry/25cdd57fae9f0462/";
+    const { assert!(OLD_PREFIX.len() == NEW_PREFIX.len()) };
+
+    let mut replaced = 0usize;
+    let mut i = 0;
+    while i + OLD_PREFIX.len() <= bytes.len() {
+        if &bytes[i..i + OLD_PREFIX.len()] == OLD_PREFIX {
+            bytes[i..i + NEW_PREFIX.len()].copy_from_slice(NEW_PREFIX);
+            i += OLD_PREFIX.len();
+            replaced += 1;
+        } else {
+            i += 1;
+        }
+    }
+    assert!(
+        replaced > 0,
+        "expected untrimmed registry paths in fixture binary"
+    );
+    assert!(
+        !bytes.windows(13).any(|w| w == b"registry/src/"),
+        "all untrimmed registry/src/ paths should be rewritten"
+    );
+
+    let tmpdir = TempDir::new().unwrap();
+    let trimmed_binary = tmpdir.path().join("binary-with-vuln-panic-trimmed");
+    fs::write(&trimmed_binary, bytes).unwrap();
+
+    let output = run(cmd_runner().arg(&trimmed_binary));
+    assert_eq!(
+        output.status.code(),
+        Some(1),
+        "stdout: {}\nstderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr),
+    );
+}
