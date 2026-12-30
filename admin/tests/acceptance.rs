@@ -1,10 +1,8 @@
 #![forbid(unsafe_code)]
 
-use abscissa_core::testing::prelude::*;
-use once_cell::sync::Lazy;
-use rustsec::repository::git;
+use std::process::Command;
 
-pub static RUNNER: Lazy<CmdRunner> = Lazy::new(CmdRunner::default);
+use rustsec::repository::git;
 
 /// Run `rustsec-admin lint` against a freshly fetched advisory DB repo
 #[test]
@@ -12,12 +10,15 @@ fn lint_advisory_db() {
     // Fetch the advisory database
     git::Repository::fetch_default_repo().unwrap();
 
-    let mut runner = RUNNER.clone();
-
-    runner
+    let output = Command::new(env!("CARGO_BIN_EXE_rustsec-admin"))
         .arg("lint")
         .arg(git::Repository::default_path())
-        .capture_stdout()
-        .status()
-        .expect_success();
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }

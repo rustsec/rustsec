@@ -3154,7 +3154,6 @@ dependencies = [
  "gix",
  "instant-feeds",
  "jiff",
- "once_cell",
  "rustsec",
  "serde",
  "serde_json",
