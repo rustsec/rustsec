@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use rustsec::{Advisory, Database};
 use tame_index::index::RemoteSparseIndex;
 
-use crate::{crates_index, error::Error, lock::acquire_cargo_package_lock, prelude::*};
+use crate::{crates_index, error::Error, lock::acquire_cargo_package_lock, terminal::status_ok};
 
 /// Lists all versions for a crate and prints info on which ones are affected
 pub struct AffectedVersionLister {

@@ -14,6 +14,7 @@ pub mod list_versions;
 pub mod lock;
 pub mod osv_export;
 pub mod prelude;
+pub mod terminal;
 pub mod web;
 
 use std::{collections::BTreeMap as Map, error::Error as StdError};

@@ -89,7 +89,7 @@ use crate::{
     crates_index,
     error::{Error, ErrorKind},
     lock::acquire_cargo_package_lock,
-    prelude::*,
+    terminal::{status_err, status_info, status_ok},
 };
 
 /// `rustsec-admin sync` subcommand

@@ -8,10 +8,10 @@ use std::{
     process::exit,
 };
 
-use abscissa_core::{Command, Runnable, status_err};
+use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
-use crate::osv_export::OsvExporter;
+use crate::{osv_export::OsvExporter, terminal::status_err};
 
 #[derive(Command, Debug, Default, Parser)]
 pub(crate) struct OsvCmd {
