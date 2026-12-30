@@ -4,10 +4,8 @@
 
 #![forbid(unsafe_code)]
 
-pub mod application;
 pub mod assigner;
 pub mod commands;
-pub mod config;
 pub mod error;
 pub mod linter;
 pub mod list_versions;

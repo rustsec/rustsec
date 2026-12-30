@@ -8,9 +8,8 @@ repository  = "https://github.com/rustsec/rustsec"
 edition     = "2024"
 
 [dependencies]
-abscissa_core = { workspace = true }
 askama = { workspace = true }
-clap = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
 comrak = { workspace = true }
 cvss = { workspace = true }
 display-error-chain = { workspace = true }
@@ -20,12 +19,12 @@ jiff = { workspace = true }
 tame-index = { workspace = true, features = ["sparse"] }
 gix = { workspace = true, optional = true }
 rustsec = { workspace = true, features = ["osv-export"] }
-serde = { workspace = true, features = ["serde_derive"] }
 serde_json = { workspace = true }
 termcolor = { workspace = true }
 thiserror = { workspace = true }
 toml = { workspace = true }
 toml_edit = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["ansi", "env-filter", "fmt", "tracing-log"] }
 
 [lints]
 workspace = true

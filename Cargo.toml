@@ -13,7 +13,6 @@ members = [
 ]
 
 [workspace.dependencies]
-abscissa_core = "0.9"
 askama = { version = "0.16", default-features = false, features = ["derive", "std", "urlencode"] }
 auditable-info = "0.10"
 auditable-serde = "0.9"

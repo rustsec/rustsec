@@ -1,14 +1,5 @@
 //! `rustsec-admin` CLI subcommands
 
-// This is fired for code expanded from a derive macro,
-// but there is nothing explaining what the problem with this is
-// and what this pattern is bad for other than being less readable when written by humans.
-// https://github.com/rust-lang/rust/issues/120363
-// https://doc.rust-lang.org/rustc/lints/listing/warn-by-default.html#non-local-definitions
-// TODO: move this into abscissa-derive
-#![allow(unknown_lints)] // don't warn/error on older rustc since non_local_definitions is a recent lint
-#![allow(non_local_definitions)]
-
 mod assign_id;
 mod lint;
 mod list_affected_versions;
@@ -21,10 +12,7 @@ use self::{
     assign_id::AssignIdCmd, lint::LintCmd, list_affected_versions::ListAffectedVersionsCmd,
     osv::OsvCmd, sync::SyncCmd, version::VersionCmd, web::WebCmd,
 };
-use crate::config::AppConfig;
-use abscissa_core::{Command, Configurable, Runnable};
 use clap::Parser;
-use std::path::PathBuf;
 
 /// `rustsec-admin` CLI subcommands
 #[derive(Debug, Parser)]
@@ -59,7 +47,7 @@ pub(crate) enum AdminSubCmd {
 }
 
 /// `rustsec-admin` CLI commands
-#[derive(Command, Debug, Parser)]
+#[derive(Debug, Parser)]
 #[command(author, version, about)]
 pub struct AdminCmd {
     #[command(subcommand)]
@@ -70,8 +58,9 @@ pub struct AdminCmd {
     pub verbose: bool,
 }
 
-impl Runnable for AdminCmd {
-    fn run(&self) {
+impl AdminCmd {
+    /// Run the selected subcommand
+    pub fn run(&self) {
         match &self.cmd {
             AdminSubCmd::Lint(cmd) => cmd.run(),
             AdminSubCmd::Sync(cmd) => cmd.run(),
@@ -81,12 +70,5 @@ impl Runnable for AdminCmd {
             AdminSubCmd::Osv(cmd) => cmd.run(),
             AdminSubCmd::ListAffectedVersions(cmd) => cmd.run(),
         }
-    }
-}
-
-impl Configurable<AppConfig> for AdminCmd {
-    /// Location of the configuration file
-    fn config_path(&self) -> Option<PathBuf> {
-        None
     }
 }
