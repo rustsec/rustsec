@@ -10,10 +10,7 @@ use rustsec::{
     repository::git::{GitModificationTimes, GitPath, Repository},
 };
 
-use crate::{
-    error::{Error, ErrorKind},
-    prelude::*,
-};
+use crate::error::{Error, ErrorKind};
 
 /// Lists all versions for a crate and prints info on which ones are affected
 pub struct OsvExporter {
@@ -45,10 +42,9 @@ impl OsvExporter {
         let mut found_at_least_one_advisory = false;
 
         let collection_entry = fs::read_dir(&collection_path).map_err(|err| {
-            format_err!(
-                ErrorKind::Io,
-                format!("No crates advisories found at {collection_path:?}: {err}")
-            )
+            ErrorKind::Io.context(format!(
+                "No crates advisories found at {collection_path:?}: {err}"
+            ))
         })?;
 
         for dir_entry in collection_entry {
@@ -85,17 +81,14 @@ impl OsvExporter {
                 let output_file = fs::File::create(output_path)?;
                 let writer = std::io::BufWriter::new(output_file);
                 serde_json::to_writer_pretty(writer, &osv)
-                    .map_err(|err| format_err!(ErrorKind::Io, "{}", err))?
+                    .map_err(|err| ErrorKind::Io.context(err.to_string()))?
             }
         }
 
         if found_at_least_one_advisory {
             Ok(())
         } else {
-            Err(format_err!(
-                ErrorKind::Io,
-                format!("Could not find any advisories in {:?}", repo_path)
-            ))
+            Err(ErrorKind::Io.context(format!("Could not find any advisories in {:?}", repo_path)))
         }
     }
 }
