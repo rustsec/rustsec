@@ -77,7 +77,6 @@ use std::{
     process::exit,
 };
 
-use abscissa_core::{Command, Runnable};
 use clap::Parser;
 use rustsec::advisory::{IdKind, Parts};
 use rustsec::osv::OsvAdvisory;
@@ -93,7 +92,7 @@ use crate::{
 };
 
 /// `rustsec-admin sync` subcommand
-#[derive(Command, Debug, Default, Parser)]
+#[derive(Debug, Default, Parser)]
 pub(crate) struct SyncCmd {
     /// Path to the advisory database
     #[arg(
@@ -116,8 +115,8 @@ pub(crate) struct SyncCmd {
     osv: PathBuf,
 }
 
-impl Runnable for SyncCmd {
-    fn run(&self) {
+impl SyncCmd {
+    pub(crate) fn run(&self) {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),

@@ -8,12 +8,11 @@ use std::{
     process::exit,
 };
 
-use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
 use crate::{osv_export::OsvExporter, terminal::status_err};
 
-#[derive(Command, Debug, Default, Parser)]
+#[derive(Debug, Default, Parser)]
 pub(crate) struct OsvCmd {
     /// Path to the advisory database
     #[arg(
@@ -26,8 +25,8 @@ pub(crate) struct OsvCmd {
     path: Option<PathBuf>,
 }
 
-impl Runnable for OsvCmd {
-    fn run(&self) {
+impl OsvCmd {
+    pub(crate) fn run(&self) {
         let out_path = match &self.path {
             None => Path::new("."),
             Some(path) => path,

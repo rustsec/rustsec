@@ -27,7 +27,7 @@ use clap::Parser;
 use std::path::PathBuf;
 
 /// `rustsec-admin` CLI subcommands
-#[derive(Command, Debug, Parser, Runnable)]
+#[derive(Debug, Parser)]
 pub(crate) enum AdminSubCmd {
     /// The `lint` subcommand
     #[command(about = "lint Advisory DB and ensure is well-formed")]
@@ -72,7 +72,15 @@ pub struct AdminCmd {
 
 impl Runnable for AdminCmd {
     fn run(&self) {
-        self.cmd.run()
+        match &self.cmd {
+            AdminSubCmd::Lint(cmd) => cmd.run(),
+            AdminSubCmd::Sync(cmd) => cmd.run(),
+            AdminSubCmd::Web(cmd) => cmd.run(),
+            AdminSubCmd::Version(cmd) => cmd.run(),
+            AdminSubCmd::AssignId(cmd) => cmd.run(),
+            AdminSubCmd::Osv(cmd) => cmd.run(),
+            AdminSubCmd::ListAffectedVersions(cmd) => cmd.run(),
+        }
     }
 }
 

@@ -11,13 +11,12 @@ use std::{
     process::exit,
 };
 
-use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
 use crate::{list_versions::AffectedVersionLister, terminal::status_err};
 
 /// `rustsec-admin list-affected-versions` subcommand
-#[derive(Command, Debug, Default, Parser)]
+#[derive(Debug, Default, Parser)]
 pub(crate) struct ListAffectedVersionsCmd {
     /// Path to the advisory database
     #[arg(
@@ -27,8 +26,8 @@ pub(crate) struct ListAffectedVersionsCmd {
     path: Vec<PathBuf>,
 }
 
-impl Runnable for ListAffectedVersionsCmd {
-    fn run(&self) {
+impl ListAffectedVersionsCmd {
+    pub(crate) fn run(&self) {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),

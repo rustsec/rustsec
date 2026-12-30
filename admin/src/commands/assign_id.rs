@@ -2,12 +2,11 @@
 //!
 //! Assigns RUSTSEC ids to new vulnerabilities
 
-use abscissa_core::{Command, Runnable};
 use clap::Parser;
 use std::path::{Path, PathBuf};
 
 /// `rustsec-admin assign-id` subcommand
-#[derive(Command, Debug, Default, Parser)]
+#[derive(Debug, Default, Parser)]
 pub(crate) struct AssignIdCmd {
     #[arg(long = "github-actions-output")]
     github_action_output: bool,
@@ -19,8 +18,8 @@ pub(crate) struct AssignIdCmd {
     path: Vec<PathBuf>,
 }
 
-impl Runnable for AssignIdCmd {
-    fn run(&self) {
+impl AssignIdCmd {
+    pub(crate) fn run(&self) {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),
