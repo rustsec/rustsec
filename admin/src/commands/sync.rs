@@ -456,10 +456,11 @@ fn load_osv_file(path: impl AsRef<Path>) -> Result<OsvAdvisory, Error> {
     let path = path.as_ref();
 
     let advisory_data = read_to_string(path)
-        .map_err(|e| format_err!(ErrorKind::Io, "couldn't open {}: {}", path.display(), e))?;
+        .map_err(|e| ErrorKind::Io.context(format!("couldn't open {}: {}", path.display(), e)))?;
 
-    let advisory: OsvAdvisory = serde_json::from_str(&advisory_data)
-        .map_err(|e| format_err!(ErrorKind::Parse, "error parsing {}: {}", path.display(), e))?;
+    let advisory: OsvAdvisory = serde_json::from_str(&advisory_data).map_err(|e| {
+        ErrorKind::Parse.context(format!("error parsing {}: {}", path.display(), e))
+    })?;
 
     Ok(advisory)
 }
