@@ -4,11 +4,10 @@
 
 use std::path::PathBuf;
 
-use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
 /// `rustsec-admin web` subcommand
-#[derive(Command, Debug, Default, Parser)]
+#[derive(Debug, Default, Parser)]
 pub(crate) struct WebCmd {
     #[arg(
         num_args = 1..,
@@ -17,8 +16,8 @@ pub(crate) struct WebCmd {
     path: Vec<PathBuf>,
 }
 
-impl Runnable for WebCmd {
-    fn run(&self) {
+impl WebCmd {
+    pub(crate) fn run(&self) {
         let output_folder = match self.path.len() {
             0 => PathBuf::from("_site/"),
             1 => self.path[0].clone(),

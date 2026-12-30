@@ -5,7 +5,6 @@ use std::{
     process::exit,
 };
 
-use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
 use crate::{
@@ -15,7 +14,7 @@ use crate::{
 };
 
 /// `rustsec-admin lint` subcommand
-#[derive(Command, Debug, Default, Parser)]
+#[derive(Debug, Default, Parser)]
 pub(crate) struct LintCmd {
     /// Path to the advisory database
     #[arg(
@@ -27,8 +26,8 @@ pub(crate) struct LintCmd {
     verbose: bool,
 }
 
-impl Runnable for LintCmd {
-    fn run(&self) {
+impl LintCmd {
+    pub(crate) fn run(&self) {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),
