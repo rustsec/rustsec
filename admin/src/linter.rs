@@ -16,7 +16,7 @@ use crate::{
     crates_index,
     error::{Error, ErrorKind},
     lock::acquire_cargo_package_lock,
-    prelude::*,
+    terminal::{status_err, status_ok},
 };
 
 /// List of "collections" within the Advisory DB

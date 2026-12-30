@@ -8,7 +8,7 @@ use std::{
     str::FromStr,
 };
 
-use crate::prelude::*;
+use crate::terminal::status_ok;
 use askama::Template;
 use fs_err as fs;
 use instant_feeds::{Entry, Feed, Link, Person, Text};

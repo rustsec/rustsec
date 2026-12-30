@@ -12,7 +12,10 @@ use rustsec::{
     advisory::{IdKind, Parts},
 };
 
-use crate::{Map, prelude::*};
+use crate::{
+    Map,
+    terminal::{status_err, status_ok},
+};
 
 /// What sort of output should be generated on stdout.
 #[derive(PartialEq, Eq, Clone, Copy)]

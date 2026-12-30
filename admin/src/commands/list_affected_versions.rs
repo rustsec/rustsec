@@ -14,8 +14,7 @@ use std::{
 use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
-use crate::list_versions::AffectedVersionLister;
-use crate::prelude::*;
+use crate::{list_versions::AffectedVersionLister, terminal::status_err};
 
 /// `rustsec-admin list-affected-versions` subcommand
 #[derive(Command, Debug, Default, Parser)]

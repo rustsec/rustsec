@@ -8,7 +8,11 @@ use std::{
 use abscissa_core::{Command, Runnable};
 use clap::Parser;
 
-use crate::{display_err_with_source, linter::Linter, prelude::*};
+use crate::{
+    display_err_with_source,
+    linter::Linter,
+    terminal::{status_err, status_ok},
+};
 
 /// `rustsec-admin lint` subcommand
 #[derive(Command, Debug, Default, Parser)]
