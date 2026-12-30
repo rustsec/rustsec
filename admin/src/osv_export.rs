@@ -95,8 +95,7 @@ impl OsvExporter {
             Err(format_err!(
                 ErrorKind::Io,
                 format!("Could not find any advisories in {:?}", repo_path)
-            )
-            .into())
+            ))
         }
     }
 }
