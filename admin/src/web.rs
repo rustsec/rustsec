@@ -467,7 +467,9 @@ fn render_feed(output_path: &Path, advisories: &[AdvisoryData]) {
         let html = advisory_tmpl.render().unwrap();
 
         // `updated` is required but we don't have precise data here
-        let updated = Timestamp::from_str(&mdate_time).unwrap();
+        let updated = Timestamp::from_str(&mdate_time)
+            .unwrap()
+            .to_zoned_datetime(TimeZone::UTC);
         let mut item = Entry::new(url, title, updated);
         item.summary = Some(Text::plain(data.title()).with_lang("en"));
         item.links.push(link);
@@ -475,7 +477,11 @@ fn render_feed(output_path: &Path, advisories: &[AdvisoryData]) {
             item.categories
                 .push(instant_feeds::Category::new(category.to_string()));
         }
-        item.published = Some(Timestamp::from_str(&cdate_time).unwrap());
+        item.published = Some(
+            Timestamp::from_str(&cdate_time)
+                .unwrap()
+                .to_zoned_datetime(TimeZone::UTC),
+        );
         item.content = Some(Text::html(html).with_lang("en"));
         entries.push(item);
     }
@@ -488,7 +494,9 @@ fn render_feed(output_path: &Path, advisories: &[AdvisoryData]) {
         .with_rel("self")
         .with_mime_type("application/atom+xml");
 
-    let updated = Timestamp::from_str(&latest_advisory_date).unwrap();
+    let updated = Timestamp::from_str(&latest_advisory_date)
+        .unwrap()
+        .to_zoned_datetime(TimeZone::UTC);
     let mut feed = Feed::new(self_url, "RustSec Advisories", updated);
     feed.subtitle =
         Some(Text::plain("Security advisories filed against Rust crates").with_lang("en"));
