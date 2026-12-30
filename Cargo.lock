@@ -2225,9 +2225,9 @@ dependencies = [
 
 [[package]]
 name = "instant-feeds"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d512f0b1fd774b7cef344bfb90aa5fcb67b5644b6fe6639817cd3b859cabe134"
+checksum = "53fd1d9262bd786290b4971f07850c372a8cf532356f88c095710ccd3384c58b"
 dependencies = [
  "instant-xml",
  "jiff",
@@ -2235,20 +2235,19 @@ dependencies = [
 
 [[package]]
 name = "instant-xml"
-version = "0.7.9"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0201956651e8e4b5a78978dd2840bbb3797227a262a74f47b3576ef053b53bb"
+checksum = "f10dc5024c83791391f6496f20dae41e5277bee726b3711c201e6e47add6c885"
 dependencies = [
  "instant-xml-macros",
  "jiff",
- "xmlparser",
 ]
 
 [[package]]
 name = "instant-xml-macros"
-version = "0.7.4"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f38f6d268cc5e23813c7b2b5bae70317626bf4a95c6de1136b96a221c45148f"
+checksum = "0968f5326fa4a5b2b42ba3f200bd0517fdc8b39e8c3ef3da866486db9da4b202"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -4205,12 +4204,6 @@ name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
-
-[[package]]
-name = "xmlparser"
-version = "0.13.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66fee0b777b0f5ac1c69bb06d361268faafa61cd4682ae064a171c16c433e9e4"
 
 [[package]]
 name = "yoke"
