@@ -3,14 +3,12 @@
 //! Exports all advisories to the OSV format defined at
 //! <https://github.com/google/osv>
 
-use std::{
-    path::{Path, PathBuf},
-    process::exit,
-};
+use std::path::{Path, PathBuf};
 
+use anyhow::Context;
 use clap::Parser;
 
-use crate::{osv_export::OsvExporter, terminal::status_err};
+use crate::osv_export::OsvExporter;
 
 #[derive(Debug, Default, Parser)]
 pub(crate) struct OsvCmd {
@@ -26,20 +24,17 @@ pub(crate) struct OsvCmd {
 }
 
 impl OsvCmd {
-    pub(crate) fn run(&self) {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
         let out_path = match &self.path {
             None => Path::new("."),
             Some(path) => path,
         };
 
         let repo_path = self.repo_path.as_deref();
-        let exporter = OsvExporter::new(repo_path).unwrap_or_else(|e| {
-            status_err!("Failed to fetch the advisory database: {}", e);
-            exit(1);
-        });
-        exporter.export_all(out_path).unwrap_or_else(|e| {
-            status_err!("failed not export to '{}': {}", out_path.display(), e);
-            exit(1);
-        });
+        let exporter =
+            OsvExporter::new(repo_path).context("failed to fetch the advisory database")?;
+        exporter
+            .export_all(out_path)
+            .with_context(|| format!("failed to export to '{}'", out_path.display()))
     }
 }

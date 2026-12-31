@@ -6,6 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use anyhow::anyhow;
 use rustsec::{
     Advisory, Collection, Database, Version,
     advisory::{Category, Versions},
@@ -14,7 +15,6 @@ use tame_index::index::RemoteSparseIndex;
 
 use crate::{
     crates_index,
-    error::{Error, ErrorKind},
     lock::acquire_cargo_package_lock,
     terminal::{status_err, status_ok},
 };
@@ -40,7 +40,7 @@ pub struct Linter {
 
 impl Linter {
     /// Create a new linter for the database at the given path
-    pub fn new(repo_path: impl Into<PathBuf>) -> Result<Self, Error> {
+    pub fn new(repo_path: impl Into<PathBuf>) -> anyhow::Result<Self> {
         let repo_path = repo_path.into();
         let advisory_db = Database::open(&repo_path)?;
 
@@ -58,7 +58,7 @@ impl Linter {
     }
 
     /// Lint the loaded database
-    pub fn lint(mut self, verbose: bool) -> Result<usize, Error> {
+    pub fn lint(mut self, verbose: bool) -> anyhow::Result<usize> {
         for collection in COLLECTIONS {
             let crate_entries = read_dir_sorted(self.repo_path.join(collection.as_str()))?;
             let mut advisories = Vec::with_capacity(crate_entries.len());
@@ -66,11 +66,11 @@ impl Linter {
                 let crate_dir = crate_entry.path();
 
                 if !crate_dir.is_dir() {
-                    return Err(ErrorKind::RustSec.context(format!(
+                    return Err(anyhow!(
                         "unexpected file in `{}`: {}",
                         collection,
                         crate_dir.display()
-                    )));
+                    ));
                 }
 
                 for advisory_entry in read_dir_sorted(crate_dir)? {
@@ -94,13 +94,13 @@ impl Linter {
         collection: Collection,
         advisory_path: &Path,
         verbose: bool,
-    ) -> Result<Advisory, Error> {
+    ) -> anyhow::Result<Advisory> {
         if !advisory_path.is_file() {
-            return Err(ErrorKind::RustSec.context(format!(
+            return Err(anyhow!(
                 "unexpected entry in `{}`: {}",
                 collection,
                 advisory_path.display()
-            )));
+            ));
         }
 
         let advisory = Advisory::load_file(advisory_path)?;
@@ -125,7 +125,7 @@ impl Linter {
     }
 
     /// Perform lints that connect to https://crates.io
-    fn crates_io_lints(&mut self, advisories: &[Advisory]) -> Result<(), Error> {
+    fn crates_io_lints(&mut self, advisories: &[Advisory]) -> anyhow::Result<()> {
         let names = BTreeSet::from_iter(advisories.iter().filter_map(|advisory| {
             match advisory.metadata.expect_deleted {
                 false => Some(advisory.metadata.package.as_str().to_owned()),
@@ -136,7 +136,7 @@ impl Linter {
         let lock = match acquire_cargo_package_lock() {
             Ok(lock) => lock,
             Err(error) => {
-                status_err!("Failed to acquire cargo package lock: {}", error);
+                status_err!("Failed to acquire cargo package lock: {:?}", error);
                 status_err!("Skipping crates.io lints");
                 return Ok(());
             }
@@ -158,11 +158,11 @@ impl Linter {
                     if crate_.name() != advisory.metadata.package.as_str() {
                         self.invalid_advisories += 1;
 
-                        return Err(ErrorKind::CratesIo.context(format!(
+                        return Err(anyhow!(
                             "crates.io package name does not match package name in advisory for {} in {}",
                             advisory.metadata.package.as_str(),
                             advisory.metadata.id
-                        )));
+                        ));
                     }
 
                     // Withdrawn advisories may no longer apply, and crates.io
@@ -177,30 +177,30 @@ impl Linter {
                     if !affects_any(&advisory.versions, published) {
                         self.invalid_advisories += 1;
 
-                        return Err(ErrorKind::CratesIo.context(format!(
+                        return Err(anyhow!(
                             "no crates.io version of {} is affected by {}",
                             advisory.metadata.package.as_str(),
                             advisory.metadata.id
-                        )));
+                        ));
                     }
                 }
                 Some(Ok(None)) | None => {
                     self.invalid_advisories += 1;
 
-                    return Err(ErrorKind::CratesIo.context(format!(
+                    return Err(anyhow!(
                         "crates.io package name does not exist for {} in {}",
                         advisory.metadata.package.as_str(),
                         advisory.metadata.id
-                    )));
+                    ));
                 }
                 Some(Err(error)) => {
                     self.invalid_advisories += 1;
 
-                    return Err(ErrorKind::CratesIo.context(format!(
+                    return Err(anyhow!(
                         "failed to fetch crates.io metadata for {} in {}: {error}",
                         advisory.metadata.package.as_str(),
                         advisory.metadata.id
-                    )));
+                    ));
                 }
             }
         }

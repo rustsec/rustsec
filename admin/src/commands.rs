@@ -8,11 +8,15 @@ mod sync;
 mod version;
 mod web;
 
+use std::process::exit;
+
+use clap::Parser;
+
 use self::{
     assign_id::AssignIdCmd, lint::LintCmd, list_affected_versions::ListAffectedVersionsCmd,
     osv::OsvCmd, sync::SyncCmd, version::VersionCmd, web::WebCmd,
 };
-use clap::Parser;
+use crate::terminal::status_err;
 
 /// `rustsec-admin` CLI subcommands
 #[derive(Debug, Parser)]
@@ -59,16 +63,29 @@ pub struct AdminCmd {
 }
 
 impl AdminCmd {
-    /// Run the selected subcommand
+    /// Run the selected subcommand, exiting with an error message if it fails
     pub fn run(&self) {
-        match &self.cmd {
+        let result = match &self.cmd {
             AdminSubCmd::Lint(cmd) => cmd.run(),
             AdminSubCmd::Sync(cmd) => cmd.run(),
-            AdminSubCmd::Web(cmd) => cmd.run(),
-            AdminSubCmd::Version(cmd) => cmd.run(),
+            AdminSubCmd::Web(cmd) => {
+                cmd.run();
+                Ok(())
+            }
+            AdminSubCmd::Version(cmd) => {
+                cmd.run();
+                Ok(())
+            }
             AdminSubCmd::AssignId(cmd) => cmd.run(),
             AdminSubCmd::Osv(cmd) => cmd.run(),
             AdminSubCmd::ListAffectedVersions(cmd) => cmd.run(),
+        };
+
+        if let Err(error) = result {
+            // The `Debug` format includes the chain of sources, which is required to properly
+            // present some `gix` errors: <https://github.com/rustsec/rustsec/issues/1029>
+            status_err!("{:?}", error);
+            exit(1);
         }
     }
 }

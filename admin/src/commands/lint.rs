@@ -1,17 +1,11 @@
 //! `rustsec-admin lint` subcommand
 
-use std::{
-    path::{Path, PathBuf},
-    process::exit,
-};
+use std::path::{Path, PathBuf};
 
+use anyhow::anyhow;
 use clap::Parser;
 
-use crate::{
-    display_err_with_source,
-    linter::Linter,
-    terminal::{status_err, status_ok},
-};
+use crate::{linter::Linter, terminal::status_ok};
 
 /// `rustsec-admin lint` subcommand
 #[derive(Debug, Default, Parser)]
@@ -27,24 +21,20 @@ pub(crate) struct LintCmd {
 }
 
 impl LintCmd {
-    pub(crate) fn run(&self) {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),
             _ => unreachable!(),
         };
 
-        let linter = Linter::new(repo_path).unwrap_or_else(|e| {
-            status_err!("{}", display_err_with_source(&e));
-            exit(1);
-        });
+        let linter = Linter::new(repo_path)?;
 
         let advisories = linter.advisory_db().iter();
 
         // Ensure we're parsing some advisories
         if advisories.len() == 0 {
-            status_err!("no advisories found!");
-            exit(1);
+            return Err(anyhow!("no advisories found!"));
         }
 
         status_ok!(
@@ -54,16 +44,15 @@ impl LintCmd {
             repo_path.display()
         );
 
-        let invalid_advisory_count = linter.lint(self.verbose).unwrap_or_else(|e| {
-            status_err!("{}", display_err_with_source(&e));
-            exit(1);
-        });
+        let invalid_advisory_count = linter.lint(self.verbose)?;
 
-        if invalid_advisory_count == 0 {
-            status_ok!("Success", "all advisories are well-formed");
-        } else {
-            status_err!("{} advisories contain errors!", invalid_advisory_count);
-            exit(1);
+        if invalid_advisory_count != 0 {
+            return Err(anyhow!(
+                "{invalid_advisory_count} advisories contain errors!"
+            ));
         }
+
+        status_ok!("Success", "all advisories are well-formed");
+        Ok(())
     }
 }

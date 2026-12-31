@@ -4,18 +4,15 @@ use std::{
     fs::{self, File},
     io::{BufRead, BufReader, LineWriter, Write},
     path::Path,
-    process::exit,
 };
 
+use anyhow::{Context, anyhow};
 use rustsec::{
     Advisory, Collection,
     advisory::{IdKind, Parts},
 };
 
-use crate::{
-    Map,
-    terminal::{status_err, status_ok},
-};
+use crate::{Map, terminal::status_ok};
 
 /// What sort of output should be generated on stdout.
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -27,22 +24,19 @@ pub enum OutputMode {
 }
 
 /// assign ids to advisories in a particular repo_path
-pub fn assign_ids(repo_path: &Path, output_mode: OutputMode) {
-    let db = rustsec::Database::open(repo_path).unwrap_or_else(|e| {
-        status_err!(
-            "couldn't open advisory DB repo from {}: {}",
-            repo_path.display(),
-            e
-        );
-        exit(1);
-    });
+pub fn assign_ids(repo_path: &Path, output_mode: OutputMode) -> anyhow::Result<()> {
+    let db = rustsec::Database::open(repo_path).with_context(|| {
+        format!(
+            "couldn't open advisory DB repo from {}",
+            repo_path.display()
+        )
+    })?;
 
     let advisories = db.iter();
 
     // Ensure we're parsing some advisories
     if advisories.len() == 0 {
-        status_err!("no advisories found!");
-        exit(1);
+        return Err(anyhow!("no advisories found!"));
     }
 
     if output_mode == OutputMode::HumanReadable {
@@ -84,17 +78,16 @@ pub fn assign_ids(repo_path: &Path, output_mode: OutputMode) {
             output_mode,
             &mut assignments,
         )
-        .unwrap_or_else(|error| {
-            status_err!(
-                "Error assigning ids for {collection} in {}: {error}",
-                repo_path.display(),
-            );
-            exit(1);
-        });
+        .with_context(|| {
+            format!(
+                "error assigning ids for {collection} in {}",
+                repo_path.display()
+            )
+        })?;
     }
 
     if output_mode != OutputMode::GithubAction {
-        return;
+        return Ok(());
     }
 
     let mut title = format!("Assigned {}", assignments.join(", "));
@@ -106,6 +99,7 @@ pub fn assign_ids(repo_path: &Path, output_mode: OutputMode) {
     }
 
     println!("{title}");
+    Ok(())
 }
 
 ///Assign ids to files with placeholder IDs within the directory defined by dir_path
@@ -115,7 +109,7 @@ fn assign_ids_across_directory(
     highest_ids: &mut Map<u32, u32>,
     output_mode: OutputMode,
     assignments: &mut Vec<String>,
-) -> Result<(), rustsec::Error> {
+) -> anyhow::Result<()> {
     let dir_path = repo_path.join(collection.to_string());
     let Ok(collection_entry) = fs::read_dir(dir_path) else {
         return Ok(());
@@ -126,12 +120,7 @@ fn assign_ids_across_directory(
         let dir_name = unwrapped_dir_entry
             .file_name()
             .into_string()
-            .map_err(|os_str| {
-                rustsec::Error::new(
-                    rustsec::ErrorKind::Parse,
-                    format!("Couldn't parse directory name: {}", os_str.display()),
-                )
-            })?;
+            .map_err(|os_str| anyhow!("couldn't parse directory name: {}", os_str.display()))?;
 
         let dir_path = unwrapped_dir_entry.path();
         for advisory_entry in fs::read_dir(dir_path.clone())? {
@@ -140,25 +129,17 @@ fn assign_ids_across_directory(
                 continue;
             }
 
-            let advisory_data = fs::read_to_string(&advisory_path).map_err(|e| {
-                rustsec::Error::with_source(
-                    rustsec::ErrorKind::Io,
-                    format!("Couldn't open {}", advisory_path.display()),
-                    e,
-                )
-            })?;
+            let advisory_data = fs::read_to_string(&advisory_path)
+                .with_context(|| format!("couldn't open {}", advisory_path.display()))?;
 
             let advisory_parts = Parts::parse(&advisory_data)?;
-            let advisory: Advisory = toml::from_str(advisory_parts.front_matter).map_err(|e| {
-                rustsec::Error::with_source(
-                    rustsec::ErrorKind::Parse,
+            let advisory: Advisory =
+                toml::from_str(advisory_parts.front_matter).with_context(|| {
                     format!(
-                        "Couldn't parse TOML front matter in {}",
+                        "couldn't parse TOML front matter in {}",
                         advisory_path.display()
-                    ),
-                    e,
-                )
-            })?;
+                    )
+                })?;
 
             let year = advisory.metadata.date.year();
             let new_id = highest_ids.get(&year).copied().unwrap_or_default() + 1;
@@ -180,12 +161,9 @@ fn assign_ids_across_directory(
             }
 
             if !id_replaced {
-                return Err(rustsec::Error::new(
-                    rustsec::ErrorKind::Parse,
-                    format!(
-                        "Couldn't find placeholder ID in {}",
-                        advisory_path.display()
-                    ),
+                return Err(anyhow!(
+                    "couldn't find placeholder ID in {}",
+                    advisory_path.display()
                 ));
             }
 

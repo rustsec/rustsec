@@ -2,8 +2,9 @@
 //!
 //! Assigns RUSTSEC ids to new vulnerabilities
 
-use clap::Parser;
 use std::path::{Path, PathBuf};
+
+use clap::Parser;
 
 /// `rustsec-admin assign-id` subcommand
 #[derive(Debug, Default, Parser)]
@@ -19,7 +20,7 @@ pub(crate) struct AssignIdCmd {
 }
 
 impl AssignIdCmd {
-    pub(crate) fn run(&self) {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),
@@ -31,6 +32,6 @@ impl AssignIdCmd {
             crate::assigner::OutputMode::HumanReadable
         };
 
-        crate::assigner::assign_ids(repo_path, output_mode);
+        crate::assigner::assign_ids(repo_path, output_mode)
     }
 }

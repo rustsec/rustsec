@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use anyhow::{Context, anyhow};
 use fs_err as fs;
 use rustsec::{
     Advisory, Collection,
@@ -9,8 +10,6 @@ use rustsec::{
     osv::OsvAdvisory,
     repository::git::{GitModificationTimes, GitPath, Repository},
 };
-
-use crate::error::{Error, ErrorKind};
 
 /// Lists all versions for a crate and prints info on which ones are affected
 pub struct OsvExporter {
@@ -23,7 +22,7 @@ pub struct OsvExporter {
 
 impl OsvExporter {
     /// Load the database at the given path
-    pub fn new(repo_path: Option<&Path>) -> Result<Self, Error> {
+    pub fn new(repo_path: Option<&Path>) -> anyhow::Result<Self> {
         let repository = match repo_path {
             Some(path) => Repository::open(path)?,
             None => Repository::fetch_default_repo()?,
@@ -36,16 +35,13 @@ impl OsvExporter {
     }
 
     /// Exports all advisories to OSV JSON format to the specified directory.
-    pub fn export_all(&self, destination_folder: &Path) -> Result<(), Error> {
+    pub fn export_all(&self, destination_folder: &Path) -> anyhow::Result<()> {
         let repo_path = self.repository.path();
         let collection_path = repo_path.join(Collection::Crates.as_str());
         let mut found_at_least_one_advisory = false;
 
-        let collection_entry = fs::read_dir(&collection_path).map_err(|err| {
-            ErrorKind::Io.context(format!(
-                "No crates advisories found at {collection_path:?}: {err}"
-            ))
-        })?;
+        let collection_entry = fs::read_dir(&collection_path)
+            .with_context(|| format!("No crates advisories found at {collection_path:?}"))?;
 
         for dir_entry in collection_entry {
             for advisory_entry in fs::read_dir(dir_entry?.path())? {
@@ -80,15 +76,14 @@ impl OsvExporter {
                 output_path.set_extension("json");
                 let output_file = fs::File::create(output_path)?;
                 let writer = std::io::BufWriter::new(output_file);
-                serde_json::to_writer_pretty(writer, &osv)
-                    .map_err(|err| ErrorKind::Io.context(err.to_string()))?
+                serde_json::to_writer_pretty(writer, &osv)?;
             }
         }
 
         if found_at_least_one_advisory {
             Ok(())
         } else {
-            Err(ErrorKind::Io.context(format!("Could not find any advisories in {:?}", repo_path)))
+            Err(anyhow!("Could not find any advisories in {repo_path:?}"))
         }
     }
 }

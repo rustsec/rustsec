@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use rustsec::{Advisory, Database};
 use tame_index::index::RemoteSparseIndex;
 
-use crate::{crates_index, error::Error, lock::acquire_cargo_package_lock, terminal::status_ok};
+use crate::{crates_index, lock::acquire_cargo_package_lock, terminal::status_ok};
 
 /// Lists all versions for a crate and prints info on which ones are affected
 pub struct AffectedVersionLister {
@@ -18,7 +18,7 @@ pub struct AffectedVersionLister {
 
 impl AffectedVersionLister {
     /// Load the database at the given path
-    pub fn new(repo_path: impl Into<PathBuf>) -> Result<Self, Error> {
+    pub fn new(repo_path: impl Into<PathBuf>) -> anyhow::Result<Self> {
         let repo_path = repo_path.into();
         let advisory_db = Database::open(&repo_path)?;
 
@@ -59,7 +59,7 @@ impl AffectedVersionLister {
     }
 
     /// List affected and unaffected crate versions for all advisories
-    pub fn process_all_advisories(&self) -> Result<(), Error> {
+    pub fn process_all_advisories(&self) -> anyhow::Result<()> {
         for advisory in self.advisory_db.iter() {
             // We currently only support crate versions, not advisories against Rust versions
             if advisory.metadata.collection.unwrap() != rustsec::Collection::Crates {
