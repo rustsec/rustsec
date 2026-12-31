@@ -74,21 +74,26 @@ impl FromStr for Nomenclature {
 
 impl From<&Vector> for Nomenclature {
     fn from(vector: &Vector) -> Self {
-        let has_threat = vector.e.is_some();
-        let has_environmental = vector.ar.is_some()
-            || vector.cr.is_some()
-            || vector.ir.is_some()
-            || vector.mac.is_some()
-            || vector.mat.is_some()
-            || vector.mav.is_some()
-            || vector.mpr.is_some()
-            || vector.msa.is_some()
-            || vector.msc.is_some()
-            || vector.msi.is_some()
-            || vector.mui.is_some()
-            || vector.mva.is_some()
-            || vector.mvc.is_some()
-            || vector.mvi.is_some();
+        // Omitted metrics and explicit "Not Defined (X)" values are equivalent.
+        fn is_defined<T: Default + PartialEq>(metric: &Option<T>) -> bool {
+            metric.as_ref().is_some_and(|value| *value != T::default())
+        }
+
+        let has_threat = is_defined(&vector.e);
+        let has_environmental = is_defined(&vector.ar)
+            || is_defined(&vector.cr)
+            || is_defined(&vector.ir)
+            || is_defined(&vector.mac)
+            || is_defined(&vector.mat)
+            || is_defined(&vector.mav)
+            || is_defined(&vector.mpr)
+            || is_defined(&vector.msa)
+            || is_defined(&vector.msc)
+            || is_defined(&vector.msi)
+            || is_defined(&vector.mui)
+            || is_defined(&vector.mva)
+            || is_defined(&vector.mvc)
+            || is_defined(&vector.mvi);
 
         match (has_threat, has_environmental) {
             (true, true) => Self::CvssBTE,
@@ -203,7 +208,7 @@ impl From<Score> for Severity {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloc::string::ToString;
+    use alloc::{format, string::ToString};
 
     #[test]
     fn new_score() {
@@ -236,6 +241,20 @@ mod tests {
         let score = Score::new(5.0, Nomenclature::CvssB);
         let severity: Severity = score.into();
         assert_eq!(severity, Severity::Medium);
+    }
+
+    #[test]
+    fn nomenclature_ignores_not_defined_metrics() {
+        let base = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N";
+        for (suffix, expected) in [
+            ("/E:X", Nomenclature::CvssB),
+            ("/CR:X/MAV:X", Nomenclature::CvssB),
+            ("/E:X/CR:H", Nomenclature::CvssBE),
+            ("/E:A/CR:X", Nomenclature::CvssBT),
+        ] {
+            let vector: Vector = format!("{base}{suffix}").parse().unwrap();
+            assert_eq!(vector.nomenclature(), expected, "{suffix}");
+        }
     }
 
     #[test]
