@@ -4,21 +4,22 @@
 
 #![forbid(unsafe_code)]
 
-pub mod assigner;
+mod assigner;
 pub mod commands;
-pub mod linter;
-pub mod list_versions;
-pub mod lock;
-pub mod osv_export;
+mod linter;
+mod list_versions;
+mod lock;
+mod osv_export;
+mod sync;
 pub mod terminal;
-pub mod web;
+mod web;
 
 use std::collections::BTreeMap as Map;
 
 use tame_index::{SparseIndex, index::RemoteSparseIndex};
 
 /// Get an async crates.io index
-pub fn crates_index() -> anyhow::Result<RemoteSparseIndex> {
+fn crates_index() -> anyhow::Result<RemoteSparseIndex> {
     Ok(RemoteSparseIndex::new(
         SparseIndex::new(tame_index::IndexLocation::new(
             tame_index::IndexUrl::crates_io(None, None, None)?,

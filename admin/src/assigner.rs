@@ -3,10 +3,11 @@
 use std::{
     fs::{self, File},
     io::{BufRead, BufReader, LineWriter, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, anyhow};
+use clap::Parser;
 use rustsec::{
     Advisory, Collection,
     advisory::{IdKind, Parts},
@@ -14,9 +15,39 @@ use rustsec::{
 
 use crate::{Map, terminal::status_ok};
 
+/// `rustsec-admin assign-id` subcommand
+#[derive(Debug, Default, Parser)]
+pub(crate) struct AssignIdCmd {
+    #[arg(long = "github-actions-output")]
+    github_action_output: bool,
+    /// Path to the advisory database
+    #[arg(
+        num_args = 1..,
+        help = "filesystem path to the RustSec advisory DB git repo"
+    )]
+    path: Vec<PathBuf>,
+}
+
+impl AssignIdCmd {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
+        let repo_path = match self.path.len() {
+            0 => Path::new("."),
+            1 => self.path[0].as_path(),
+            _ => unreachable!(),
+        };
+        let output_mode = if self.github_action_output {
+            OutputMode::GithubAction
+        } else {
+            OutputMode::HumanReadable
+        };
+
+        assign_ids(repo_path, output_mode)
+    }
+}
+
 /// What sort of output should be generated on stdout.
 #[derive(PartialEq, Eq, Clone, Copy)]
-pub enum OutputMode {
+enum OutputMode {
     /// Normal human readable logging
     HumanReadable,
     /// Output designed for use in the github action that runs this in prod
@@ -24,7 +55,7 @@ pub enum OutputMode {
 }
 
 /// assign ids to advisories in a particular repo_path
-pub fn assign_ids(repo_path: &Path, output_mode: OutputMode) -> anyhow::Result<()> {
+fn assign_ids(repo_path: &Path, output_mode: OutputMode) -> anyhow::Result<()> {
     let db = rustsec::Database::open(repo_path).with_context(|| {
         format!(
             "couldn't open advisory DB repo from {}",
