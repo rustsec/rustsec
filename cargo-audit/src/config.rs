@@ -289,10 +289,10 @@ impl DatabaseConfig {
     }
 
     pub(crate) fn path(&self) -> PathBuf {
-        self.path
-            .as_ref()
-            .cloned()
-            .unwrap_or_else(rustsec::repository::git::Repository::default_path)
+        match &self.path {
+            Some(path) => expand_tilde(path, home::home_dir),
+            None => rustsec::repository::git::Repository::default_path(),
+        }
     }
 }
 
@@ -514,7 +514,71 @@ fn default_true() -> bool {
     true
 }
 
+/// Expand a leading `~` path component to the user's home directory.
+fn expand_tilde(path: &Path, home_dir: impl FnOnce() -> Option<PathBuf>) -> PathBuf {
+    let Ok(rest) = path.strip_prefix("~") else {
+        return path.to_path_buf();
+    };
+
+    let Some(home) = home_dir().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return path.to_path_buf();
+    };
+
+    if rest.as_os_str().is_empty() {
+        home
+    } else {
+        home.join(rest)
+    }
+}
+
 /// Name of the configuration file
 ///
 /// This file allows setting some default auditing options.
 const CONFIG_FILE: &str = "audit.toml";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expand_tilde_replaces_leading_home_component() {
+        let home = || Some(PathBuf::from("/home/user"));
+
+        assert_eq!(
+            expand_tilde(Path::new("~/.cargo/advisory-db"), home),
+            PathBuf::from("/home/user").join(".cargo/advisory-db")
+        );
+        assert_eq!(
+            expand_tilde(Path::new("~"), home),
+            PathBuf::from("/home/user")
+        );
+        assert_eq!(
+            expand_tilde(Path::new("~/"), home),
+            PathBuf::from("/home/user")
+        );
+    }
+
+    #[test]
+    fn expand_tilde_leaves_non_home_paths_unchanged() {
+        let home = || Some(PathBuf::from("/home/user"));
+
+        for path in [
+            "~other/.cargo/advisory-db",
+            "./~/.cargo/advisory-db",
+            "/tmp/~/advisory-db",
+            "relative/advisory-db",
+        ] {
+            assert_eq!(expand_tilde(Path::new(path), home), PathBuf::from(path));
+        }
+    }
+
+    #[test]
+    fn expand_tilde_falls_back_when_home_is_missing_or_empty() {
+        let path = Path::new("~/.cargo/advisory-db");
+        assert_eq!(expand_tilde(path, || None), path.to_path_buf());
+        assert_eq!(
+            expand_tilde(path, || Some(PathBuf::new())),
+            path.to_path_buf()
+        );
+    }
+}
