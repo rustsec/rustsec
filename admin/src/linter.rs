@@ -7,6 +7,7 @@ use std::{
 };
 
 use anyhow::anyhow;
+use clap::Parser;
 use rustsec::{
     Advisory, Collection, Database, Version,
     advisory::{Category, Versions},
@@ -19,12 +20,62 @@ use crate::{
     terminal::{status_err, status_ok},
 };
 
+/// `rustsec-admin lint` subcommand
+#[derive(Debug, Default, Parser)]
+pub(crate) struct LintCmd {
+    /// Path to the advisory database
+    #[arg(
+        num_args = 1..,
+        help = "filesystem path to the RustSec advisory DB git repo"
+    )]
+    path: Vec<PathBuf>,
+    #[arg(short, long, help = "enable verbose output")]
+    verbose: bool,
+}
+
+impl LintCmd {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
+        let repo_path = match self.path.len() {
+            0 => Path::new("."),
+            1 => self.path[0].as_path(),
+            _ => unreachable!(),
+        };
+
+        let linter = Linter::new(repo_path)?;
+
+        let advisories = linter.advisory_db().iter();
+
+        // Ensure we're parsing some advisories
+        if advisories.len() == 0 {
+            return Err(anyhow!("no advisories found!"));
+        }
+
+        status_ok!(
+            "Loaded",
+            "{} security advisories (from {})",
+            advisories.len(),
+            repo_path.display()
+        );
+
+        let invalid_advisory_count = linter.lint(self.verbose)?;
+
+        if invalid_advisory_count != 0 {
+            return Err(anyhow!(
+                "{invalid_advisory_count} advisories contain errors!"
+            ));
+        }
+
+        status_ok!("Success", "all advisories are well-formed");
+        Ok(())
+    }
+}
+
 /// List of "collections" within the Advisory DB
 // TODO(tarcieri): provide some other means of iterating over the collections?
-pub const COLLECTIONS: &[Collection] = &[Collection::Crates, Collection::Rust];
+const COLLECTIONS: &[Collection] = &[Collection::Crates, Collection::Rust];
 
 /// Advisory linter
-pub struct Linter {
+struct Linter {
     /// Path to the advisory database
     repo_path: PathBuf,
 
@@ -40,7 +91,7 @@ pub struct Linter {
 
 impl Linter {
     /// Create a new linter for the database at the given path
-    pub fn new(repo_path: impl Into<PathBuf>) -> anyhow::Result<Self> {
+    fn new(repo_path: impl Into<PathBuf>) -> anyhow::Result<Self> {
         let repo_path = repo_path.into();
         let advisory_db = Database::open(&repo_path)?;
 
@@ -53,12 +104,12 @@ impl Linter {
     }
 
     /// Borrow the loaded advisory database
-    pub fn advisory_db(&self) -> &Database {
+    fn advisory_db(&self) -> &Database {
         &self.advisory_db
     }
 
     /// Lint the loaded database
-    pub fn lint(mut self, verbose: bool) -> anyhow::Result<usize> {
+    fn lint(mut self, verbose: bool) -> anyhow::Result<usize> {
         for collection in COLLECTIONS {
             let crate_entries = read_dir_sorted(self.repo_path.join(collection.as_str()))?;
             let mut advisories = Vec::with_capacity(crate_entries.len());

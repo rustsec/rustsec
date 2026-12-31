@@ -10,6 +10,7 @@ use std::{
 
 use crate::terminal::status_ok;
 use askama::Template;
+use clap::Parser;
 use fs_err as fs;
 use instant_feeds::{Entry, Feed, Link, Person, Text};
 use jiff::{Span, Timestamp, ZonedDateTime, civil::Date, tz::TimeZone};
@@ -18,6 +19,27 @@ use rustsec::osv::OsvAdvisory;
 use rustsec::repository::git::GitModificationTimes;
 use rustsec::repository::git::GitPath;
 use rustsec::{Repository, advisory};
+
+/// `rustsec-admin web` subcommand
+#[derive(Debug, Default, Parser)]
+pub(crate) struct WebCmd {
+    #[arg(
+        num_args = 1..,
+        help = "path to output the generated website (defaults to _site/)"
+    )]
+    path: Vec<PathBuf>,
+}
+
+impl WebCmd {
+    pub(crate) fn run(&self) {
+        let output_folder = match self.path.len() {
+            0 => PathBuf::from("_site/"),
+            1 => self.path[0].clone(),
+            _ => unreachable!(),
+        };
+        render_advisories(output_folder);
+    }
+}
 
 #[derive(Template)]
 #[template(path = "index.html")]
@@ -87,7 +109,7 @@ fn render_list_index(title: &str, mut items: Vec<(String, String, Option<usize>)
 }
 
 /// Render all advisories using the Markdown template
-pub fn render_advisories(output_folder: PathBuf) {
+fn render_advisories(output_folder: PathBuf) {
     // Create dest
     fs::create_dir_all(&output_folder).unwrap();
 

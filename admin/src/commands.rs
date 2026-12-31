@@ -1,22 +1,13 @@
 //! `rustsec-admin` CLI subcommands
 
-mod assign_id;
-mod lint;
-mod list_affected_versions;
-mod osv;
-mod sync;
-mod version;
-mod web;
-
 use std::process::exit;
 
 use clap::Parser;
 
-use self::{
-    assign_id::AssignIdCmd, lint::LintCmd, list_affected_versions::ListAffectedVersionsCmd,
-    osv::OsvCmd, sync::SyncCmd, version::VersionCmd, web::WebCmd,
+use crate::{
+    assigner::AssignIdCmd, linter::LintCmd, list_versions::ListAffectedVersionsCmd,
+    osv_export::OsvCmd, sync::SyncCmd, terminal::status_err, web::WebCmd,
 };
-use crate::terminal::status_err;
 
 /// `rustsec-admin` CLI subcommands
 #[derive(Debug, Parser)]
@@ -45,7 +36,7 @@ pub(crate) enum AdminSubCmd {
     #[command(about = "export advisories to OSV format")]
     Osv(OsvCmd),
 
-    /// The `version` subcommand
+    /// The `list-affected-versions` subcommand
     #[command(about = "list affected crate versions")]
     ListAffectedVersions(ListAffectedVersionsCmd),
 }
@@ -87,5 +78,17 @@ impl AdminCmd {
             status_err!("{:?}", error);
             exit(1);
         }
+    }
+}
+
+/// `rustsec-admin version` subcommand
+#[derive(Debug, Default, Parser)]
+#[command(author, version, about)]
+pub(crate) struct VersionCmd {}
+
+impl VersionCmd {
+    /// Print version message
+    pub(crate) fn run(&self) {
+        println!("rustsec-admin {}", env!("CARGO_PKG_VERSION"));
     }
 }

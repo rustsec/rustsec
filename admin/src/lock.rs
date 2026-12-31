@@ -5,13 +5,13 @@ use std::time::Duration;
 use tame_index::{index::FileLock, utils::flock::LockOptions};
 
 /// Acquires the Cargo package lock, or fails immediately
-pub fn acquire_cargo_package_lock() -> anyhow::Result<FileLock> {
+pub(crate) fn acquire_cargo_package_lock() -> anyhow::Result<FileLock> {
     let lock_opts = LockOptions::cargo_package_lock(None)?.exclusive(false);
     acquire_lock(lock_opts, Duration::from_secs(0))
 }
 
 /// Acquires the provided lock with a specified timeout
-pub fn acquire_lock(
+pub(crate) fn acquire_lock(
     lock_opts: LockOptions<'_>,
     lock_timeout: Duration,
 ) -> anyhow::Result<FileLock> {

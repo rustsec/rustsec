@@ -1,8 +1,12 @@
-//! Backend for the `osv` subcommand.
+//! `rustsec-admin osv` subcommand
+//!
+//! Exports all advisories to the OSV format defined at
+//! <https://github.com/google/osv>
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, anyhow};
+use clap::Parser;
 use fs_err as fs;
 use rustsec::{
     Advisory, Collection,
@@ -11,8 +15,37 @@ use rustsec::{
     repository::git::{GitModificationTimes, GitPath, Repository},
 };
 
-/// Lists all versions for a crate and prints info on which ones are affected
-pub struct OsvExporter {
+#[derive(Debug, Default, Parser)]
+pub(crate) struct OsvCmd {
+    /// Path to the advisory database
+    #[arg(
+        long = "db",
+        help = "filesystem path to the RustSec advisory DB git repo"
+    )]
+    repo_path: Option<PathBuf>,
+    /// Path to the output directory
+    #[arg(help = "filesystem directory where OSV JSON files will be written")]
+    path: Option<PathBuf>,
+}
+
+impl OsvCmd {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
+        let out_path = match &self.path {
+            None => Path::new("."),
+            Some(path) => path,
+        };
+
+        let repo_path = self.repo_path.as_deref();
+        let exporter =
+            OsvExporter::new(repo_path).context("failed to fetch the advisory database")?;
+        exporter
+            .export_all(out_path)
+            .with_context(|| format!("failed to export to '{}'", out_path.display()))
+    }
+}
+
+/// Export advisories to OSV JSON format
+struct OsvExporter {
     /// Loaded git repository
     repository: Repository,
 
@@ -22,7 +55,7 @@ pub struct OsvExporter {
 
 impl OsvExporter {
     /// Load the database at the given path
-    pub fn new(repo_path: Option<&Path>) -> anyhow::Result<Self> {
+    fn new(repo_path: Option<&Path>) -> anyhow::Result<Self> {
         let repository = match repo_path {
             Some(path) => Repository::open(path)?,
             None => Repository::fetch_default_repo()?,
@@ -35,7 +68,7 @@ impl OsvExporter {
     }
 
     /// Exports all advisories to OSV JSON format to the specified directory.
-    pub fn export_all(&self, destination_folder: &Path) -> anyhow::Result<()> {
+    fn export_all(&self, destination_folder: &Path) -> anyhow::Result<()> {
         let repo_path = self.repository.path();
         let collection_path = repo_path.join(Collection::Crates.as_str());
         let mut found_at_least_one_advisory = false;
