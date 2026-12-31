@@ -131,6 +131,14 @@ fn unmaintained_exit_failure_deny_warnings() {
 }
 
 #[test]
+fn notice_exit_failure_deny_warnings() {
+    let mut runner = notice_cmd_runner();
+    runner.arg("--deny=warnings");
+    let output = run(&mut runner);
+    assert_eq!(output.status.code(), Some(1));
+}
+
+#[test]
 fn yanked_exit_success_by_default() {
     let mut runner = yanked_cmd_runner();
     let output = run(&mut runner);
