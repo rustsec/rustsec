@@ -74,9 +74,9 @@ use std::{
     fs::{self, read_to_string},
     iter::{self, FromIterator},
     path::{Path, PathBuf},
-    process::exit,
 };
 
+use anyhow::{Context, anyhow};
 use clap::Parser;
 use rustsec::advisory::{IdKind, Parts};
 use rustsec::osv::OsvAdvisory;
@@ -86,7 +86,6 @@ use toml_edit::{DocumentMut, value};
 
 use crate::{
     crates_index,
-    error::{Error, ErrorKind},
     lock::acquire_cargo_package_lock,
     terminal::{status_err, status_info, status_ok},
 };
@@ -116,32 +115,22 @@ pub(crate) struct SyncCmd {
 }
 
 impl SyncCmd {
-    pub(crate) fn run(&self) {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),
             _ => unreachable!(),
         };
 
-        let Ok(advisory_db) = rustsec::Database::open(repo_path) else {
-            status_err!(
+        let advisory_db = rustsec::Database::open(repo_path).with_context(|| {
+            format!(
                 "error loading advisory DB repo from {}",
                 repo_path.display()
-            );
-            exit(1);
-        };
+            )
+        })?;
 
-        let osv = match load_osv_export(&self.osv) {
-            Ok(osv) => osv,
-            Err(e) => {
-                status_err!(
-                    "error loading OSV export from {}: {}",
-                    self.osv.display(),
-                    e
-                );
-                exit(1);
-            }
-        };
+        let osv = load_osv_export(&self.osv)
+            .with_context(|| format!("error loading OSV export from {}", self.osv.display()))?;
         status_info!(
             "Info",
             "Loaded {} advisories from {}",
@@ -149,17 +138,13 @@ impl SyncCmd {
             repo_path.display()
         );
 
-        let Ok(crates_index) = crates_index() else {
-            status_err!("error loading crates.io index");
-            exit(1);
-        };
+        let crates_index = crates_index().context("error loading crates.io index")?;
 
         let advisories = advisory_db.iter();
 
         // Ensure we're parsing some advisories
         if advisories.len() == 0 {
-            status_err!("no advisories found!");
-            exit(1);
+            return Err(anyhow!("no advisories found!"));
         }
 
         status_ok!(
@@ -169,16 +154,8 @@ impl SyncCmd {
             repo_path.display()
         );
 
-        let mut synchronized =
-            sync(&osv, &advisory_db, repo_path, &crates_index).unwrap_or_else(|e| {
-                status_err!(
-                    "error synchronizing advisory DB {}: {}",
-                    repo_path.display(),
-                    e
-                );
-
-                exit(1);
-            });
+        let mut synchronized = sync(&osv, &advisory_db, repo_path, &crates_index)
+            .with_context(|| format!("error synchronizing advisory DB {}", repo_path.display()))?;
 
         if synchronized.missing_advisories.is_empty() {
             status_ok!("Success", "no new advisories to import");
@@ -212,6 +189,8 @@ impl SyncCmd {
                 synchronized.updated_advisories
             );
         }
+
+        Ok(())
     }
 }
 
@@ -221,7 +200,7 @@ fn sync<'a>(
     advisory_db: &rustsec::Database,
     repo_path: &Path,
     crates_index: &RemoteSparseIndex,
-) -> Result<Synchronized<'a>, Error> {
+) -> anyhow::Result<Synchronized<'a>> {
     // A single OSV advisory could describe a vulnerability affecting several crates
     // (even if GitHub does not produce such advisories currently).
     // Additionally, a single RustSec advisory can cover several OSV advisories
@@ -300,14 +279,7 @@ fn sync<'a>(
         }
     }
 
-    let lock = match acquire_cargo_package_lock() {
-        Ok(lock) => lock,
-        Err(error) => {
-            status_err!("failed to acquire crates.io package lock: {}", error);
-            status_err!("skipping crates.io lints");
-            exit(1);
-        }
-    };
+    let lock = acquire_cargo_package_lock().context("failed to acquire crates.io package lock")?;
 
     let metadata = crates_index.krates(check_crates, true, &lock);
     for (crate_name, osv) in check_advisories {
@@ -346,7 +318,7 @@ fn update_advisory_from_alias(
     external: &OsvAdvisory,
     out: &mut Synchronized<'_>,
     repo_path: &Path,
-) -> Result<(), Error> {
+) -> anyhow::Result<()> {
     let mut missing_aliases = vec![];
     let missing_related = vec![];
     for external_id in external.aliases().iter().chain(iter::once(external.id())) {
@@ -432,7 +404,7 @@ fn update_advisory_from_alias(
 }
 
 /// Load data from an OSV export
-fn load_osv_export(path: &Path) -> Result<Vec<OsvAdvisory>, Error> {
+fn load_osv_export(path: &Path) -> anyhow::Result<Vec<OsvAdvisory>> {
     let mut result = vec![];
     for advisory_entry in fs::read_dir(path).unwrap() {
         let advisory_path = advisory_entry.unwrap().path();
@@ -451,17 +423,14 @@ fn load_osv_export(path: &Path) -> Result<Vec<OsvAdvisory>, Error> {
 }
 
 /// Load an OSV advisory from a JSON file
-fn load_osv_file(path: impl AsRef<Path>) -> Result<OsvAdvisory, Error> {
+fn load_osv_file(path: impl AsRef<Path>) -> anyhow::Result<OsvAdvisory> {
     let path = path.as_ref();
 
-    let advisory_data = read_to_string(path)
-        .map_err(|e| ErrorKind::Io.context(format!("couldn't open {}: {}", path.display(), e)))?;
+    let advisory_data =
+        read_to_string(path).with_context(|| format!("couldn't open {}", path.display()))?;
 
-    let advisory: OsvAdvisory = serde_json::from_str(&advisory_data).map_err(|e| {
-        ErrorKind::Parse.context(format!("error parsing {}: {}", path.display(), e))
-    })?;
-
-    Ok(advisory)
+    serde_json::from_str(&advisory_data)
+        .with_context(|| format!("error parsing {}", path.display()))
 }
 
 #[derive(Default)]

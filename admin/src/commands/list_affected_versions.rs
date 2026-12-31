@@ -6,14 +6,12 @@
 #![allow(clippy::never_loop)]
 #![allow(unused_variables)] //TODO
 
-use std::{
-    path::{Path, PathBuf},
-    process::exit,
-};
+use std::path::{Path, PathBuf};
 
+use anyhow::{Context, anyhow};
 use clap::Parser;
 
-use crate::{list_versions::AffectedVersionLister, terminal::status_err};
+use crate::list_versions::AffectedVersionLister;
 
 /// `rustsec-admin list-affected-versions` subcommand
 #[derive(Debug, Default, Parser)]
@@ -27,36 +25,31 @@ pub(crate) struct ListAffectedVersionsCmd {
 }
 
 impl ListAffectedVersionsCmd {
-    pub(crate) fn run(&self) {
+    pub(crate) fn run(&self) -> anyhow::Result<()> {
         let repo_path = match self.path.len() {
             0 => Path::new("."),
             1 => self.path[0].as_path(),
             _ => unreachable!(),
         };
 
-        let lister = AffectedVersionLister::new(repo_path).unwrap_or_else(|e| {
-            status_err!(
-                "error loading advisory DB repo from {}: {}",
-                repo_path.display(),
-                e
-            );
-            exit(1);
-        });
+        let lister = AffectedVersionLister::new(repo_path).with_context(|| {
+            format!(
+                "error loading advisory DB repo from {}",
+                repo_path.display()
+            )
+        })?;
 
         // Ensure we're parsing some advisories
         let advisories = lister.advisory_db().iter();
         if advisories.len() == 0 {
-            status_err!("no advisories found in {}", repo_path.display());
-            exit(1);
+            return Err(anyhow!("no advisories found in {}", repo_path.display()));
         }
 
-        lister.process_all_advisories().unwrap_or_else(|e| {
-            status_err!(
-                "error listing affected versions for DB {}: {}",
-                repo_path.display(),
-                e
-            );
-            exit(1);
-        });
+        lister.process_all_advisories().with_context(|| {
+            format!(
+                "error listing affected versions for DB {}",
+                repo_path.display()
+            )
+        })
     }
 }
