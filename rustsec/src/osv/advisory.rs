@@ -296,12 +296,28 @@ impl OsvAdvisory {
         let mut refs: Vec<Id> = self
             .references
             .iter()
-            .filter(|r| {
-                r.url
+            .filter_map(|r| {
+                let rest = r
+                    .url
                     .as_str()
-                    .starts_with("https://rustsec.org/advisories/")
+                    .strip_prefix("https://rustsec.org/advisories/")?;
+                let candidate = rest.split(['/', '?', '#']).next()?;
+                let candidate = candidate.strip_suffix(".html").unwrap_or(candidate);
+                let mut parts = candidate.split('-');
+                let valid = matches!(
+                    (parts.next(), parts.next(), parts.next(), parts.next()),
+                    (Some("RUSTSEC"), Some(year), Some(num), None)
+                        if year.len() == 4
+                            && year.bytes().all(|b| b.is_ascii_digit())
+                            && num.len() >= 4
+                            && num.bytes().all(|b| b.is_ascii_digit())
+                );
+                if !valid {
+                    return None;
+                }
+                let id = Id::from_str(candidate).ok()?;
+                (!id.is_placeholder()).then_some(id)
             })
-            .map(|r| Id::from_str(&r.url.as_str()[31..48]).expect("Invalid rustsec url"))
             .collect();
         refs.sort();
         refs.dedup();
@@ -357,4 +373,60 @@ fn guess_url_kind(url: &Url) -> OsvReferenceKind {
 
 fn rustsec_date_to_rfc3339(d: &crate::advisory::Date) -> String {
     format!("{}-{:02}-{:02}T12:00:00Z", d.year(), d.month(), d.day())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn osv_with_urls(urls: &[&str]) -> OsvAdvisory {
+        OsvAdvisory {
+            schema_version: None,
+            id: Id::from_str("GHSA-2222-3333-4444").unwrap(),
+            modified: "2026-01-01T00:00:00Z".to_string(),
+            published: "2026-01-01T00:00:00Z".to_string(),
+            withdrawn: None,
+            aliases: vec![],
+            related: vec![],
+            summary: String::new(),
+            details: String::new(),
+            severity: vec![],
+            affected: vec![],
+            references: urls
+                .iter()
+                .map(|u| OsvReference::from(Url::parse(u).unwrap()))
+                .collect(),
+            database_specific: MainOsvDatabaseSpecific { license: None },
+        }
+    }
+
+    #[test]
+    fn rustsec_refs_imported_handles_valid_and_malformed_urls() {
+        let adv = osv_with_urls(&[
+            "https://rustsec.org/advisories/RUSTSEC-2026-0001",
+            "https://rustsec.org/advisories/RUSTSEC-2026-0001.html?ref=osv#top",
+            "https://rustsec.org/advisories/RUSTSEC-2026-0002/",
+            "https://rustsec.org/advisories/RUSTSEC-2026-00003",
+            "https://rustsec.org/advisories/",
+            "https://rustsec.org/advisories/RUSTSEC-2026",
+            "https://rustsec.org/advisories/RUSTSEC-2026-notanid",
+            "https://rustsec.org/advisories/RUSTSEC-0000-0000",
+            "https://rustsec.org/advisories/GHSA-2222-3333-4444",
+            "https://rustsec.org/advisories/%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9",
+            "https://example.com/advisories/RUSTSEC-2026-9999",
+        ]);
+        let got: Vec<String> = adv
+            .rustsec_refs_imported()
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                "RUSTSEC-2026-00003",
+                "RUSTSEC-2026-0001",
+                "RUSTSEC-2026-0002",
+            ]
+        );
+    }
 }
