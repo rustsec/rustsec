@@ -298,13 +298,6 @@ impl OsvAdvisory {
             .references
             .iter()
             .filter_map(|r| {
-                // Strip the known prefix and the human-readable ".html"
-                // suffix that the exporter appends, then parse the remaining
-                // advisory id. A URL that merely starts with the prefix but is
-                // truncated or malformed simply yields no id, rather than
-                // panicking on an out-of-bounds byte slice or an `expect` on an
-                // unparseable value. Only genuine RustSec ids are kept, since
-                // that is what this function is documented to return.
                 let rest = r.url.as_str().strip_prefix(PREFIX)?;
                 let id_str = rest.strip_suffix(".html").unwrap_or(rest);
                 Id::from_str(id_str).ok().filter(Id::is_rustsec)
@@ -370,26 +363,6 @@ fn rustsec_date_to_rfc3339(d: &crate::advisory::Date) -> String {
 mod tests {
     use super::*;
 
-    fn advisory_with_reference_urls(urls: &[&str]) -> OsvAdvisory {
-        let refs: String = urls
-            .iter()
-            .map(|u| format!("{{\"type\":\"ADVISORY\",\"url\":\"{}\"}}", u))
-            .collect::<Vec<_>>()
-            .join(",");
-        let json = format!(
-            r#"{{
-                "id": "RUSTSEC-2021-0001",
-                "modified": "2021-01-01T00:00:00Z",
-                "published": "2021-01-01T00:00:00Z",
-                "summary": "s",
-                "details": "d",
-                "references": [{refs}]
-            }}"#,
-            refs = refs
-        );
-        serde_json::from_str(&json).expect("valid OSV advisory json")
-    }
-
     #[test]
     fn extracts_ids_from_well_formed_rustsec_urls() {
         let advisory = advisory_with_reference_urls(&[
@@ -415,5 +388,25 @@ mod tests {
         let ids = advisory.rustsec_refs_imported();
         assert_eq!(ids.len(), 1);
         assert_eq!(ids[0].as_str(), "RUSTSEC-2018-0002");
+    }
+
+    fn advisory_with_reference_urls(urls: &[&str]) -> OsvAdvisory {
+        let refs = urls
+            .iter()
+            .map(|u| format!("{{\"type\":\"ADVISORY\",\"url\":\"{}\"}}", u))
+            .collect::<Vec<String>>()
+            .join(",");
+        let json = format!(
+            r#"{{
+                "id": "RUSTSEC-2021-0001",
+                "modified": "2021-01-01T00:00:00Z",
+                "published": "2021-01-01T00:00:00Z",
+                "summary": "s",
+                "details": "d",
+                "references": [{refs}]
+            }}"#,
+            refs = refs
+        );
+        serde_json::from_str(&json).expect("valid OSV advisory json")
     }
 }
