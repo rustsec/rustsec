@@ -279,7 +279,14 @@ impl EncodablePackage {
         let mut dependencies = Vec::with_capacity(self.dependencies.len());
 
         for dep in &self.dependencies {
-            dependencies.push(dep.resolve(packages)?);
+            let dependency = dep.resolve(packages).map_err(|err| match err {
+                Error::Parse(message) => Error::Parse(format!(
+                    "{message} (dependency of {} {})",
+                    self.name, self.version
+                )),
+                other => other,
+            })?;
+            dependencies.push(dependency);
         }
 
         Ok(Package {
