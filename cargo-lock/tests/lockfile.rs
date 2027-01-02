@@ -6,7 +6,7 @@ use std::str::FromStr;
 // TODO(tarcieri): add more example `Cargo.lock` files which cover more scenarios
 
 use cargo_lock::{
-    Lockfile, MetadataKey, ResolveVersion, Version,
+    Error, Lockfile, MetadataKey, ResolveVersion, Version,
     package::{GitReference, SourceKind},
 };
 
@@ -21,6 +21,35 @@ const V3_LOCKFILE_PATH: &str = "tests/examples/Cargo.lock.v3";
 
 /// Path to a V4 `Cargo.lock` file.
 const V4_LOCKFILE_PATH: &str = "tests/examples/Cargo.lock.v4";
+
+#[test]
+fn unresolved_dependency_identifies_parent() {
+    let input = r#"
+version = 4
+
+[[package]]
+name = "parent"
+version = "1.0.0"
+dependencies = ["child"]
+
+[[package]]
+name = "parent"
+version = "2.0.0"
+dependencies = ["missing"]
+
+[[package]]
+name = "child"
+version = "1.0.0"
+"#;
+
+    let Error::Parse(message) = input.parse::<Lockfile>().unwrap_err() else {
+        panic!("expected a parse error");
+    };
+    assert!(
+        message.contains("couldn't resolve dependency: missing (dependency of parent 2.0.0)"),
+        "{message}"
+    );
+}
 
 /// Load example V1 `Cargo.lock` file (from the Cargo project itself)
 #[test]
